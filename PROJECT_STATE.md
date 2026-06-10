@@ -1,0 +1,45 @@
+# PROJECT_STATE.md — Orchestrator State Tracker
+
+## Current Phase
+**PHASE 2** — ML Training COMPLETE → ready for **PHASE 3** (RAG ingest + retrieval)
+
+## Gate Status
+
+| Phase | Deliverable | Status |
+|-------|-------------|--------|
+| 0 | Repo scaffolded | DONE |
+| 0 | CSVs loaded + shape confirmed | DONE (local .mat MCOS decode; 4×3500, 84 feat + 2 targets) |
+| 0 | DATA_CONTRACT.md filled | DONE (labels decoded + validated vs paper) |
+| 1 | Splits sealed + pipeline.pkl saved | DONE — ran 2026-06-10; train=2450/val=525/test=525; features 84→60 (VarianceThreshold); artifacts in data/processed/ |
+| 1 | EDA notebook complete | DONE (01_eda.ipynb — run on Colab) |
+| 2 | RF + XGBoost trained locally | DONE — macro-F1=1.0 both models; RMSE=0.26% (fault-only; baseline=0.10%) |
+| 2 | Comparison table + error analysis | DONE — src/ml/models/comparison_table.json |
+| 2 | predict() contract | DONE — returns {fault_type, confidence, severity} with readable labels |
+| ML Gate | pdm-ml-evaluator PASS | PENDING — RMSE gap needs documentation |
+| 3 | Manual chunked + Chroma store built | DONE — 118 chunks via SMCS-code boundary detection; store at rag_store/ |
+| 3 | retrieve() returns correct sections | DONE — hit@1=100% all 3 fault types; "Low Power/Poor or No Response to Throttle" top-3 for Fuel+Compression+Intake |
+| 3 | generate() grounded + cited | CODE DONE — needs ANTHROPIC_API_KEY in .env to test |
+| RAG Gate | pdm-rag-evaluator PASS | PENDING — checkpoint 3.3 (generation) blocked on ANTHROPIC_API_KEY |
+| 4 | diagnose() end-to-end on held-out row | CODE DONE — needs ML artifacts ✓ + RAG store ✓ + ANTHROPIC_API_KEY |
+| 5 | python -m eval.run → full report | CODE DONE (stubs implemented) — needs ANTHROPIC_API_KEY |
+| 6 | docker compose up → /diagnose works | PENDING |
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-06-06 | Primary noise level: 60dB | Cleanest signal; others used for robustness eval axis |
+| 2026-06-06 | DL: MLP + 1D-CNN | 84-dim spectral features justify DL comparison |
+| 2026-06-06 | Orchestration: LangGraph + plain pipeline fallback | Headline story + never blocked |
+| 2026-06-06 | Data loading: Colab Kaggle CSV (bypasses .mat MCOS issue) | scipy.io.loadmat fails on these files |
+| 2026-06-10 | .mat decoded locally (pure-Python MCOS parser, `mat_to_csv.py`) | Reads the MATLAB table direct from the file subsystem — no MATLAB/Octave/scipy/Kaggle dependency; values verified bit-faithful |
+| 2026-06-10 | 24 constant `F_k` cols flagged (drop before training) | Fixed harmonic frequency axis at 2500 RPM → zero variance; 60 of 84 features are informative |
+| 2026-06-10 | Targets decoded from `DP`/`fcomp*`/`fcomb*` (excluded from features) | These are fault *inputs* = labels; keeping them as features would leak the target |
+
+## Never Cut
+- Phase 4: predict→fix loop (the money-shot demo)
+- Phase 5: eval harness (the headline hiring signal)
+
+## Cut First If Behind Schedule
+1. 1D-CNN (DL comparison — log as future work)
+2. BM25 hybrid retrieval + re-ranker

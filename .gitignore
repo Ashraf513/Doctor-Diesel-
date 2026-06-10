@@ -1,0 +1,35 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.pkl
+*.pt
+*.joblib
+
+# Data and model artifacts (large binaries)
+data/csv/
+data/raw/
+data/processed/
+src/ml/models/
+rag_store/
+
+# Notebooks
+notebooks/.ipynb_checkpoints/
+
+# Python build
+dist/
+build/
+*.egg-info/
+.venv/
+venv/
+
+# Test cache
+.pytest_cache/
+.ruff_cache/
+
+# Eval output
+reports/
+
+# OS
+.DS_Store
+Thumbs.db

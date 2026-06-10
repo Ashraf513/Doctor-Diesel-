@@ -1,0 +1,27 @@
+{
+  "Compression": [
+    "Engine Misfires, Runs Rough",
+    "Low Power/Poor or No Response to Throttle",
+    "Intermittent Low Power or Power Cutout",
+    "Mechanical Noise (Knock) in Engine",
+    "Noise Coming from Cylinder",
+    "Engine Cranks but Will Not Start",
+    "Excessive White Smoke"
+  ],
+  "Fuel": [
+    "Low Power/Poor or No Response to Throttle",
+    "Intermittent Low Power or Power Cutout",
+    "Poor Acceleration or Response",
+    "Engine Stalls at Low RPM",
+    "CID 1684 FMI 02 Fuel Injection Pump, Software Failure",
+    "CID 1684 FMI 03 Fuel Injection Pump, Fuelling Fault",
+    "CID 1684 FMI 07 Fuel Injection Pump, Mechanical Fault"
+  ],
+  "Intake": [
+    "Intake Air Temperature Is Too High",
+    "Can Not Reach Top Engine RPM",
+    "Low Power/Poor or No Response to Throttle",
+    "Excessive Black Smoke"
+  ],
+  "Normal": null
+}
