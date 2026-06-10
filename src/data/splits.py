@@ -2,6 +2,8 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 
+from src.data.constants import FAULT_LABEL_MAP
+
 
 def encode_fault_labels(y_fault: np.ndarray) -> tuple[np.ndarray, LabelEncoder]:
     """Encode string/integer fault labels to consecutive integers."""
@@ -37,7 +39,12 @@ def make_stratified_splits(
 
 
 def class_proportions(y: np.ndarray, encoder: LabelEncoder) -> dict[str, float]:
-    """Return class proportions as class_name -> fraction. Keys are always str."""
+    """Return class proportions as human-readable class_name -> fraction."""
     unique, counts = np.unique(y, return_counts=True)
     total = len(y)
-    return {str(encoder.classes_[i]): round(int(c) / total, 3) for i, c in zip(unique, counts)}
+    result = {}
+    for i, c in zip(unique, counts):
+        raw = str(encoder.classes_[i])
+        name = FAULT_LABEL_MAP.get(raw, raw)
+        result[name] = round(int(c) / total, 3)
+    return result

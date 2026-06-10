@@ -28,7 +28,8 @@ _rag_fault_map: dict | None = None
 
 def _get_rag_artifacts(store_dir: str, map_path: str):
     global _rag_store, _rag_fault_map
-    if _rag_store is None:
+    # Check both vars: if a previous call partially failed, re-attempt.
+    if _rag_store is None or _rag_fault_map is None:
         from src.rag.ingest import load_chroma_store
         from src.rag.retrieve import load_fault_section_map
         _rag_store = load_chroma_store(store_dir)
@@ -102,6 +103,14 @@ def diagnose(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
         store, fault_map = _get_rag_artifacts(store_dir, map_path)
 
     chunks = retrieve_for_fault(fault_type, fault_map, store, k=5)
+    if not chunks:
+        return {
+            **prediction,
+            "urgency": urgency,
+            "repair_summary": f"[No manual sections retrieved for fault '{fault_type}' — check fault_section_map.json]",
+            "sources": [],
+        }
+
     rag_result = generate_repair_summary(fault_type, severity, chunks)
 
     return {
@@ -118,7 +127,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="End-to-end diagnosis smoke test")
     parser.add_argument("--row", type=int, default=0,
-                        help="Row index from data/processed/X_test.npy")
+                        help="Row index from data/processed/splits_60dB.npz test set")
     args = parser.parse_args()
 
     npz_path = REPO_ROOT / "data" / "processed" / "splits_60dB.npz"

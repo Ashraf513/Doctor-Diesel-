@@ -41,7 +41,16 @@ def generate_repair_summary(
     """
     Call Claude API with retrieved context → grounded, cited repair summary.
     Returns {repair_summary, sources}.
+    Raises ValueError if no chunks are provided — calling the model with zero
+    context would violate the cardinal rule (no invented steps).
     """
+    if not retrieved_chunks:
+        raise ValueError(
+            f"No manual sections retrieved for fault '{fault_type}' — "
+            "cannot generate a grounded repair summary without context. "
+            "Check that the RAG store is built and the fault_section_map is populated."
+        )
+
     import anthropic
 
     api_key = os.environ.get("ANTHROPIC_API_KEY")

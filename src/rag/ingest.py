@@ -157,9 +157,16 @@ def build_chroma_store(
         metadata={"hnsw:space": "cosine"},
     )
 
-    if collection.count() > 0:
-        print(f"Store already contains {collection.count()} chunks — skipping ingest.")
-        return collection
+    existing = collection.count()
+    if existing > 0:
+        if existing == len(chunks):
+            print(f"Store already contains {existing} chunks (matches input) — skipping ingest.")
+            return collection
+        print(
+            f"WARNING: store has {existing} chunks but input has {len(chunks)} — "
+            "store may be incomplete. Wiping and re-ingesting."
+        )
+        collection.delete(ids=[f"chunk_{i:04d}" for i in range(existing)])
 
     collection.add(
         documents=[c["text"] for c in chunks],

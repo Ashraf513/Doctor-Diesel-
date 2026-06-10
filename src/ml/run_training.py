@@ -23,16 +23,14 @@ from pathlib import Path
 import joblib
 import numpy as np
 from sklearn.metrics import (
-    classification_report,
     confusion_matrix,
     f1_score,
     mean_absolute_error,
     mean_squared_error,
 )
 
-from src.data.constants import PRIMARY_NOISE_LEVEL, REPO_ROOT
+from src.data.constants import FAULT_LABEL_MAP, PRIMARY_NOISE_LEVEL, REPO_ROOT
 from src.ml.train import (
-    load_model,
     save_model,
     train_rf_classifier,
     train_rf_regressor,
@@ -98,7 +96,10 @@ def _val_metrics(name: str, clf, reg, splits: dict, classes: list) -> dict:
 
     return {
         "macro_f1": round(macro_f1, 4),
-        "per_class_f1": {c: round(float(f), 4) for c, f in zip(classes, per_class)},
+        "per_class_f1": {
+            f"{c}_{FAULT_LABEL_MAP.get(c, c)}": round(float(f), 4)
+            for c, f in zip(classes, per_class)
+        },
         "severity_rmse_%": round(rmse, 4),
         "severity_mae_%": round(mae, 4),
         "beats_published_baseline": rmse < PUBLISHED_RMSE,
@@ -155,7 +156,14 @@ def main() -> None:
     comparison["XGBoost"] = _val_metrics("XGBoost", xgb_clf, xgb_reg, splits, classes)
 
     # --- Comparison table -------------------------------------------------------
+    # Preserve any existing _analysis_notes (e.g. RMSE gap explanation) so
+    # re-running training doesn't silently drop manually written documentation.
     table_path = MODELS_DIR / "comparison_table.json"
+    if table_path.exists():
+        with open(table_path) as f:
+            existing = json.load(f)
+        if "_analysis_notes" in existing:
+            comparison["_analysis_notes"] = existing["_analysis_notes"]
     with open(table_path, "w") as f:
         json.dump(comparison, f, indent=2)
 

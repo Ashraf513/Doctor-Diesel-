@@ -30,7 +30,9 @@ try:
 except Exception:
     pass
 
+from src.data.constants import FAULT_COL as _DEFAULT_FAULT_COL
 from src.data.constants import N_FEATURES, PRIMARY_NOISE_LEVEL, REPO_ROOT
+from src.data.constants import SEVERITY_COL as _DEFAULT_SEVERITY_COL
 from src.data.load import load_all_noise_levels, select_noise_level
 from src.data.preprocess import (
     build_feature_pipeline,
@@ -42,10 +44,10 @@ from src.data.splits import (
     make_stratified_splits,
 )
 
-FAULT_COL = os.getenv("FAULT_TYPE_COLUMN", "Fault_type")
-SEVERITY_COL = os.getenv("SEVERITY_COLUMN", "Severity")
-DATA_DIR = Path(os.getenv("DATA_DIR", REPO_ROOT / "data"))
-MODELS_DIR = Path(os.getenv("MODELS_DIR", REPO_ROOT / "src" / "ml" / "models"))
+FAULT_COL = os.getenv("FAULT_TYPE_COLUMN", _DEFAULT_FAULT_COL)
+SEVERITY_COL = os.getenv("SEVERITY_COLUMN", _DEFAULT_SEVERITY_COL)
+DATA_DIR = Path(os.getenv("DATA_DIR", str(REPO_ROOT / "data")))
+MODELS_DIR = Path(os.getenv("MODELS_DIR", str(REPO_ROOT / "src" / "ml" / "models")))
 SEED = 42
 
 
@@ -119,9 +121,9 @@ def main() -> None:
         },
         "severity_range_train": [float(ys_tr.min()), float(ys_tr.max())],
         "artifacts": {
-            "pipeline": str(pipeline_path),
-            "label_encoder": str(encoder_path),
-            "splits": str(npz_path),
+            "pipeline": str(pipeline_path.relative_to(REPO_ROOT)),
+            "label_encoder": str(encoder_path.relative_to(REPO_ROOT)),
+            "splits": str(npz_path.relative_to(REPO_ROOT)),
         },
     }
     with open(processed_dir / "splits_manifest.json", "w") as f:

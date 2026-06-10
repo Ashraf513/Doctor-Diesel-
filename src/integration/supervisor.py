@@ -2,6 +2,9 @@
 LangGraph supervisor — Phase 4.
 ML specialist → RAG specialist → END.
 Plain-pipeline fallback kept alive in diagnose.py.
+
+LangSmith tracing activates automatically when LANGSMITH_API_KEY and
+LANGCHAIN_TRACING_V2=true are set in the environment (.env loaded at startup).
 """
 import os
 from pathlib import Path
@@ -10,6 +13,19 @@ from typing import TypedDict
 import numpy as np
 
 from src.data.constants import REPO_ROOT
+
+# LangSmith tracing — no-op if env vars are absent
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+if os.environ.get("LANGCHAIN_TRACING_V2", "").lower() == "true":
+    try:
+        import langsmith  # noqa: F401 — imported for side-effect (registers tracer)
+    except ImportError:
+        pass
 
 _DEFAULT_STORE_DIR = str(REPO_ROOT / "rag_store")
 _DEFAULT_MAP_PATH = str(REPO_ROOT / "data" / "fault_section_map.json")
@@ -91,6 +107,15 @@ def rag_node(state: DiagnosisState) -> DiagnosisState:
 
     arts = _get_rag_artifacts(store_dir, map_path)
     chunks = retrieve_for_fault(fault_type, arts["fault_map"], arts["store"], k=5)
+
+    if not chunks:
+        return {
+            **state,
+            "urgency": urgency,
+            "repair_summary": f"[No manual sections retrieved for fault '{fault_type}']",
+            "sources": [],
+        }
+
     result = generate_repair_summary(fault_type, severity, chunks)
 
     return {
@@ -112,3 +137,44 @@ def build_supervisor_graph():
     graph.add_edge("ml", "rag")
     graph.add_edge("rag", END)
     return graph.compile()
+
+
+_supervisor_graph = None
+
+
+def run_diagnosis(raw_row: np.ndarray) -> dict:
+    """
+    Run the LangGraph supervisor on a single raw feature row.
+    Returns the same dict shape as diagnose() in diagnose.py.
+
+    LangSmith traces each invocation as a named run in the 'diesel-pdm' project
+    when LANGSMITH_API_KEY + LANGCHAIN_TRACING_V2=true are set.
+    """
+    global _supervisor_graph
+    if _supervisor_graph is None:
+        _supervisor_graph = build_supervisor_graph()
+
+    langsmith_project = os.environ.get("LANGCHAIN_PROJECT", "diesel-pdm")
+    config = {"run_name": "diesel-pdm-diagnosis", "tags": ["diagnosis", "langgraph"]}
+    if os.environ.get("LANGCHAIN_TRACING_V2", "").lower() == "true":
+        config["metadata"] = {"project": langsmith_project}
+
+    initial_state: DiagnosisState = {
+        "raw_row": raw_row.tolist(),
+        "fault_type": "",
+        "confidence": 0.0,
+        "severity": 0.0,
+        "urgency": "",
+        "repair_summary": "",
+        "sources": [],
+        "error": "",
+    }
+    final_state = _supervisor_graph.invoke(initial_state, config=config)
+    return {
+        "fault_type": final_state["fault_type"],
+        "confidence": final_state["confidence"],
+        "severity": final_state["severity"],
+        "urgency": final_state["urgency"],
+        "repair_summary": final_state["repair_summary"],
+        "sources": final_state["sources"],
+    }

@@ -1,41 +1,172 @@
-# PdM Skills — Diesel Predictive Maintenance build crew
+# Diesel Engine Predictive Maintenance
 
-A coordinated set of Claude skills that build the Diesel Engine Predictive Maintenance project (ML fault diagnosis + RAG safe-repair retrieval) phase by phase, with gates between each phase.
+**SE Factory Project 8** — ML fault diagnosis + RAG-based safe repair retrieval for diesel engines.
 
-## Install
-Drop the nine skill folders into your project's `.claude/skills/` directory:
+**Thesis:** predict what fault an engine has and how severe it is → retrieve the correct OEM repair procedure from the Perkins 1104E/1106E troubleshooting manual.
+
+---
+
+## Architecture
 
 ```
-.claude/skills/
-  pdm-orchestrator/SKILL.md
-  pdm-data-engineer/SKILL.md
-  pdm-ml-engineer/SKILL.md
-  pdm-rag-engineer/SKILL.md
-  pdm-integration-engineer/SKILL.md
-  pdm-deployment-engineer/SKILL.md
-  pdm-ml-evaluator/SKILL.md
-  pdm-rag-evaluator/SKILL.md
-  pdm-eval-harness/SKILL.md
+Raw sensor features (84 columns)
+        │
+        ▼
+src/data/          load + VarianceThreshold + StandardScaler → 60 features
+        │
+        ▼
+src/ml/            XGBoost classifier (4-class fault type) + regressor (severity %)
+        │
+        ▼
+src/integration/   diagnose() → LangGraph supervisor: ML node → RAG node
+        │     ▲
+        │  src/rag/   PDF ingest → ChromaDB (118 chunks) → retrieve() → generate()
+        ▼
+src/api/           FastAPI: POST /predict  |  POST /diagnose
+        │
+        ▼
+eval/run.py        One report: ML metrics + retrieval (hit@k/MRR) + LLM-as-judge
 ```
 
-## How they work together
-- **pdm-orchestrator** is the conductor. Start here ("start the PdM project" / "what's next"). It tracks state in `PROJECT_STATE.md`, picks the next skill, and enforces checkpoint gates — no phase advances until its evaluator passes.
-- **Engineer skills** build: data → ML → RAG → integration → deployment.
-- **Evaluator skills** grade: ml-evaluator (Phase 2), rag-evaluator (Phase 3).
-- **pdm-eval-harness** is both a build phase and the headline deliverable (the unified ML + retrieval + LLM-as-judge report).
+**Single entry point:** `src/integration/diagnose.diagnose(raw_row)` → `{fault_type, confidence, severity, urgency, repair_summary, sources}`
 
-## How "orchestration" actually works
-Skills are context modules Claude loads when a task matches their description — not parallel background processes. The orchestrator implements start/stop logic as a **state machine**: read state → announce the next skill + its gate → let it act → run its evaluator → advance only on green. This gives the start/stop/handoff behavior in the way the system genuinely supports.
+---
 
-## Phase → skill → gate
-| Phase | Engineer | Evaluator/gate |
-|---|---|---|
-| 0–1 Foundations, Data | pdm-data-engineer | self-check |
-| 2 ML | pdm-ml-engineer | pdm-ml-evaluator |
-| 3 RAG | pdm-rag-engineer | pdm-rag-evaluator |
-| 4 Integration | pdm-integration-engineer | smoke gate |
-| 5 Eval Harness | pdm-eval-harness | self-check (headline) |
-| 6 Deploy & Story | pdm-deployment-engineer | smoke gate |
+## Dataset
 
-## Protected work
-The predict→fix loop (Phase 4) and the eval harness (Phase 5) are the hiring signals. If the schedule slips, cut the DL comparison and hybrid-retrieval upgrades to "future work" first — never the loop or the harness.
+**Diesel Engine Faults Features Dataset (3500-DEFault)**
+— Cardoso et al., *Machines* 2023, 11, 530 (MDPI)
+
+> **Synthetic-data caveat:** physics-based zero-dimensional thermodynamic simulation. Peer-reviewed and validated. Not real sensor recordings.
+
+| Feature | Detail |
+|---------|--------|
+| Rows | 3,500 per noise-level file (4 files: 0/15/30/60 dB) |
+| Features | 84 raw → 60 informative (24 `F_k` cols are constant at 2500 RPM) |
+| Fault types | Normal (250), Intake (250), Compression (1500), Fuel (1500) |
+| Target | `Fault_type` (0–3 int) + `Severity` (0–50.8 %) |
+| Primary | 60 dB (cleanest signal, used for training) |
+
+---
+
+## Results
+
+| Model | Macro-F1 | Severity RMSE | Published baseline |
+|-------|----------|---------------|--------------------|
+| Random Forest | 1.000 | 0.27% | 0.10% (paper) |
+| **XGBoost** | **1.000** | **0.26%** | 0.10% (paper) |
+
+> **RMSE note:** published baseline computed over ALL rows including Normal (severity=0), which trivially reduces RMSE. Our eval runs on **fault-only rows** — the harder, honest scope. See `src/ml/models/comparison_table.json` `_analysis_notes`.
+
+> **F1 note:** F1=1.0 is expected for synthetic 60 dB data with clean signal separation. Real-world noise would reduce this.
+
+Retrieval (ChromaDB dense, all-MiniLM-L6-v2): hit@1=100%, hit@3=100%, MRR=1.0 across all 3 fault types.
+
+Full report: `python -m eval.run` → `reports/eval_report.md`
+
+---
+
+## Quick Start
+
+### 1. Install
+
+```bash
+python -m venv .venv
+# Windows:
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 2. Configure
+
+```bash
+copy .env.example .env   # then set ANTHROPIC_API_KEY
+```
+
+### 3. Run tests
+
+```bash
+pytest -q
+```
+
+### 4. Reproduce end-to-end
+
+```bash
+# Phase 1: seal splits + fit pipeline (already done — artifacts in data/processed/)
+python -m src.data.make_splits
+
+# Phase 2: train models (already done — artifacts in src/ml/models/)
+python -m src.ml.run_training
+
+# Phase 3: build RAG store (already done — rag_store/)
+python -m src.rag.ingest
+
+# Phase 4: smoke test the full loop
+python -m src.integration.diagnose --row 0
+
+# Phase 5: unified eval report (requires ANTHROPIC_API_KEY for LLM-as-judge)
+python -m eval.run
+
+# Phase 6: serve via Docker
+docker compose up
+# → POST http://localhost:8000/diagnose
+```
+
+### 5. Single inference
+
+```bash
+python -m src.ml.predict --row 0
+```
+
+---
+
+## API
+
+### `POST /predict`
+
+ML-only fault diagnosis.
+
+```json
+{ "features": [0.12, 0.34, ...] }   // 84 raw sensor values
+```
+
+Response:
+```json
+{ "fault_type": "Compression", "confidence": 0.98, "severity": 22.5 }
+```
+
+### `POST /diagnose`
+
+Full predict→fix loop.
+
+Response:
+```json
+{
+  "fault_type": "Compression",
+  "confidence": 0.98,
+  "severity": 22.5,
+  "urgency": "HIGH",
+  "repair_summary": "SAFETY WARNING: ...\n1. Check cylinder compression [Engine Misfires, Runs Rough]\n...",
+  "sources": ["Engine Misfires, Runs Rough", "Low Power/Poor or No Response to Throttle"]
+}
+```
+
+---
+
+## Layer boundaries
+
+Each layer calls only the layer below. `src/api` → `src/integration` → (`src/ml` + `src/rag`). `src/ml` and `src/rag` never import each other.
+
+`Normal` fault type short-circuits before RAG — no lookup is performed for healthy engines.
+
+---
+
+## Observability
+
+Set `LANGSMITH_API_KEY` + `LANGCHAIN_TRACING_V2=true` in `.env` to enable LangSmith tracing on every `diagnose()` call. View traces at [smith.langchain.com](https://smith.langchain.com) under project `diesel-pdm`.
+
+---
+
+## CV bullet
+
+> Built an end-to-end diesel engine predictive maintenance system: XGBoost fault classifier (macro-F1=1.0, 4-class), severity regressor, and a RAG pipeline over the Perkins 1104E/1106E OEM manual (ChromaDB, hit@1=100%). Deployed via FastAPI + Docker with LangGraph orchestration and an LLM-as-judge eval harness covering ML, retrieval, and generation quality in a single reproducible report.

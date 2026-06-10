@@ -7,11 +7,12 @@ from fastapi.testclient import TestClient
 import src.api.main as api_main
 from src.data.constants import N_FEATURES
 
-_MOCK_PREDICT = {"fault_type": "Normal", "confidence": 0.95, "severity": 5.0}
+# Normal fault: severity must be 0.0 (Normal always has severity=0 per DATA_CONTRACT)
+_MOCK_PREDICT = {"fault_type": "Normal", "confidence": 0.95, "severity": 0.0}
 _MOCK_DIAGNOSE = {
     "fault_type": "Normal",
     "confidence": 0.95,
-    "severity": 5.0,
+    "severity": 0.0,
     "urgency": "NONE",
     "repair_summary": "No fault detected. Engine operating normally.",
     "sources": [],
@@ -79,3 +80,30 @@ def test_feature_vector_rejects_nan():
 
     with pytest.raises(ValidationError, match="finite"):
         FeatureVector(features=[float("nan")] + [0.0] * (N_FEATURES - 1))
+
+
+def test_readiness_returns_ready_when_artifacts_loaded(client):
+    r = client.get("/health/ready")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ready"
+    assert body["ml_loaded"] is True
+
+
+def test_readiness_returns_503_when_no_artifacts(client):
+    """When _artifacts is empty the readiness probe must return 503."""
+    with patch("src.api.main._artifacts", {}):
+        r = client.get("/health/ready")
+    assert r.status_code == 503
+
+
+def test_latency_header_present(client):
+    """Middleware must inject X-Response-Time-Ms on every response."""
+    r = client.get("/health")
+    assert "x-response-time-ms" in r.headers
+
+
+def test_predict_returns_non_negative_severity(client):
+    r = client.post("/predict", json=_GOOD_PAYLOAD)
+    assert r.status_code == 200
+    assert r.json()["severity"] >= 0.0
