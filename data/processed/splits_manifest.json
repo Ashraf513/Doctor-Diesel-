@@ -1,0 +1,49 @@
+{
+  "noise_level": "60dB",
+  "seed": 42,
+  "n_features_in": 84,
+  "n_features_out": 60,
+  "pca": false,
+  "fault_col": "Fault_type",
+  "severity_col": "Severity",
+  "label_classes": [
+    "0",
+    "1",
+    "2",
+    "3"
+  ],
+  "split_sizes": {
+    "train": 2450,
+    "val": 525,
+    "test": 525
+  },
+  "class_proportions": {
+    "train": {
+      "0": 0.071,
+      "1": 0.071,
+      "2": 0.429,
+      "3": 0.429
+    },
+    "val": {
+      "0": 0.07,
+      "1": 0.072,
+      "2": 0.429,
+      "3": 0.429
+    },
+    "test": {
+      "0": 0.072,
+      "1": 0.07,
+      "2": 0.429,
+      "3": 0.429
+    }
+  },
+  "severity_range_train": [
+    0.0,
+    50.79999923706055
+  ],
+  "artifacts": {
+    "pipeline": "E:\\AIE-SE Factory\\final project\\New folder\\data\\processed\\feature_pipeline.pkl",
+    "label_encoder": "E:\\AIE-SE Factory\\final project\\New folder\\data\\processed\\label_encoder.pkl",
+    "splits": "E:\\AIE-SE Factory\\final project\\New folder\\data\\processed\\splits_60dB.npz"
+  }
+}
