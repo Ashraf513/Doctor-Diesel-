@@ -71,7 +71,7 @@ def test_diagnose_returns_all_required_keys():
     with patch("src.integration.diagnose.predict_fault", return_value=_mock_predict_fault("Normal", 0.0)):
         from src.integration.diagnose import diagnose
         result = diagnose(raw, artifacts=artifacts)
-    assert {"fault_type", "confidence", "severity", "urgency", "repair_summary", "sources"} == set(result.keys())
+    assert {"fault_type", "confidence", "severity", "urgency", "repair_summary", "sources", "retrieved_chunks"} == set(result.keys())
 
 
 def test_diagnose_fault_without_rag_store_returns_placeholder():

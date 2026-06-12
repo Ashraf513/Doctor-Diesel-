@@ -63,6 +63,7 @@ class DiagnosisState(TypedDict):
     urgency: str
     repair_summary: str
     sources: list[str]
+    retrieved_chunks: list  # top-3 chunk dicts surfaced to API callers
     error: str
 
 
@@ -92,6 +93,7 @@ def rag_node(state: DiagnosisState) -> DiagnosisState:
             "urgency": "NONE",
             "repair_summary": "No fault detected. Engine operating normally.",
             "sources": [],
+            "retrieved_chunks": [],
         }
 
     store_dir = os.environ.get("RAG_STORE_DIR", _DEFAULT_STORE_DIR)
@@ -103,6 +105,7 @@ def rag_node(state: DiagnosisState) -> DiagnosisState:
             "urgency": urgency,
             "repair_summary": "[RAG store not built — run: python -m src.rag.ingest]",
             "sources": [],
+            "retrieved_chunks": [],
         }
 
     arts = _get_rag_artifacts(store_dir, map_path)
@@ -114,15 +117,27 @@ def rag_node(state: DiagnosisState) -> DiagnosisState:
             "urgency": urgency,
             "repair_summary": f"[No manual sections retrieved for fault '{fault_type}']",
             "sources": [],
+            "retrieved_chunks": [],
         }
 
     result = generate_repair_summary(fault_type, severity, chunks)
+
+    top3 = [
+        {
+            "section_title": c["section_title"],
+            "excerpt": c["text"][:400].strip(),
+            "score": c["score"],
+            "source": c.get("source", "Perkins 1104E/1106E Troubleshooting Manual"),
+        }
+        for c in chunks[:3]
+    ]
 
     return {
         **state,
         "urgency": urgency,
         "repair_summary": result["repair_summary"],
         "sources": result["sources"],
+        "retrieved_chunks": top3,
     }
 
 
@@ -180,6 +195,7 @@ def run_diagnosis(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
         "urgency": "",
         "repair_summary": "",
         "sources": [],
+        "retrieved_chunks": [],
         "error": "",
     }
     final_state = _supervisor_graph.invoke(initial_state, config=config)
@@ -190,4 +206,5 @@ def run_diagnosis(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
         "urgency": final_state["urgency"],
         "repair_summary": final_state["repair_summary"],
         "sources": final_state["sources"],
+        "retrieved_chunks": final_state.get("retrieved_chunks", []),
     }

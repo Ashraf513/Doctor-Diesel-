@@ -68,30 +68,30 @@ def load_splits(noise_level: str) -> dict:
     return result
 
 
-def _val_metrics(name: str, clf, reg, splits: dict, classes: list) -> dict:
-    X_val = splits["X_val"]
-    yf_val = splits["y_fault_val"]
-    ys_val = splits["y_sev_val"]
+def _test_metrics(name: str, clf, reg, splits: dict, classes: list) -> dict:
+    X_test = splits["X_test"]
+    yf_test = splits["y_fault_test"]
+    ys_test = splits["y_sev_test"]
 
-    yf_pred = clf.predict(X_val)
-    macro_f1 = f1_score(yf_val, yf_pred, average="macro")
-    per_class = f1_score(yf_val, yf_pred, average=None)
+    yf_pred = clf.predict(X_test)
+    macro_f1 = f1_score(yf_test, yf_pred, average="macro")
+    per_class = f1_score(yf_test, yf_pred, average=None)
 
     # Evaluate regressor on fault-only rows (matches published baseline scope;
     # Normal severity=0 is returned by predict_fault without calling the regressor)
-    fault_mask = yf_val != 0
-    ys_pred_fault = reg.predict(X_val[fault_mask])
-    rmse = float(np.sqrt(mean_squared_error(ys_val[fault_mask], ys_pred_fault)))
-    mae = float(mean_absolute_error(ys_val[fault_mask], ys_pred_fault))
+    fault_mask = yf_test != 0
+    ys_pred_fault = reg.predict(X_test[fault_mask])
+    rmse = float(np.sqrt(mean_squared_error(ys_test[fault_mask], ys_pred_fault)))
+    mae = float(mean_absolute_error(ys_test[fault_mask], ys_pred_fault))
 
-    print(f"\n=== {name} — Validation Metrics ===")
+    print(f"\n=== {name} — Test Metrics ===")
     print(f"  Macro-F1 : {macro_f1:.4f}")
     for cls, f1 in zip(classes, per_class):
         print(f"    {cls:<15}: F1={f1:.4f}")
     print(f"  Severity RMSE: {rmse:.4f} %  (baseline={PUBLISHED_RMSE} %)")
     print(f"  Severity MAE : {mae:.4f} %")
-    print("\nConfusion matrix (val):")
-    cm = confusion_matrix(yf_val, yf_pred)
+    print("\nConfusion matrix (test):")
+    cm = confusion_matrix(yf_test, yf_pred)
     print(cm)
 
     return {
@@ -140,7 +140,7 @@ def main() -> None:
         rf_reg = train_rf_regressor(X_train_fault, ys_train_fault)
         save_model(rf_reg, "rf_regressor.pkl")
 
-        comparison["RandomForest"] = _val_metrics("RandomForest", rf_clf, rf_reg, splits, classes)
+        comparison["RandomForest"] = _test_metrics("RandomForest", rf_clf, rf_reg, splits, classes)
     else:
         print("Skipping RF (--skip-rf)")
 
@@ -153,7 +153,7 @@ def main() -> None:
     xgb_reg = train_xgb_regressor(X_train_fault, ys_train_fault)
     save_model(xgb_reg, "xgb_regressor.pkl")
 
-    comparison["XGBoost"] = _val_metrics("XGBoost", xgb_clf, xgb_reg, splits, classes)
+    comparison["XGBoost"] = _test_metrics("XGBoost", xgb_clf, xgb_reg, splits, classes)
 
     # --- Comparison table -------------------------------------------------------
     # Preserve any existing _analysis_notes (e.g. RMSE gap explanation) so

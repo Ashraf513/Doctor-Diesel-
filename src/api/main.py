@@ -6,6 +6,8 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 try:
     from dotenv import load_dotenv
@@ -61,6 +63,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_static_dir = Path(__file__).parent / "static"
+if _static_dir.exists():
+    app.mount("/static", StaticFiles(directory=str(_static_dir)), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/static/index.html")
+
 
 @app.middleware("http")
 async def log_latency(request: Request, call_next) -> Response:
@@ -88,7 +99,7 @@ def health_check() -> dict:
 @app.get("/health/ready")
 def readiness_check() -> dict:
     """Readiness probe — artifacts are loaded and the service can accept traffic."""
-    if not _artifacts.get("pipeline"):
+    if "pipeline" not in _artifacts:
         raise HTTPException(status_code=503, detail="ML artifacts not loaded")
     return {
         "status": "ready",

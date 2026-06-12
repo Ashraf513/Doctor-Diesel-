@@ -1,7 +1,7 @@
 # ── Stage 1: dependency builder ───────────────────────────────────────────────
 # Install all Python packages into an isolated venv so the final stage only
 # copies the venv and not build tools / pip caches.
-FROM python:3.13-slim-bookworm AS builder
+FROM python:3.11-slim-bookworm AS builder
 
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
@@ -16,7 +16,7 @@ RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt
 
 # ── Stage 2: runtime image ─────────────────────────────────────────────────────
-FROM python:3.13-slim-bookworm
+FROM python:3.11-slim-bookworm
 
 # Patch remaining OS packages
 RUN apt-get update \

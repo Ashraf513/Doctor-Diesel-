@@ -27,7 +27,18 @@ class FaultPrediction(BaseModel):
     severity: float
 
 
+class RetrievedChunk(BaseModel):
+    section_title: str = Field(description="Manual section heading")
+    excerpt: str = Field(description="First ~400 chars of the retrieved section text")
+    score: float = Field(description="Cosine similarity score (0–1, higher = more relevant)")
+    source: str = Field(description="Document the chunk was retrieved from")
+
+
 class DiagnosisResult(FaultPrediction):
     urgency: str
     repair_summary: str
     sources: list[str]
+    retrieved_chunks: list[RetrievedChunk] = Field(
+        default_factory=list,
+        description="Top-3 manual sections that grounded the repair summary",
+    )

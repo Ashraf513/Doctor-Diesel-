@@ -15,7 +15,7 @@ from torch.utils.data import Dataset, DataLoader
 
 import joblib
 
-from src.data.constants import REPO_ROOT
+from src.data.constants import FAULT_LABEL_MAP, REPO_ROOT
 from src.ml.mlp import FaultMLP, Fault1DCNN
 
 MODELS_DIR = Path(__file__).parent / "models"
@@ -64,9 +64,13 @@ class MultiTaskLoss(nn.Module):
         self.reg_weight = reg_weight
 
     def forward(self, fault_logits, severity_pred, y_fault, y_severity) -> torch.Tensor:
-        return self.clf_loss(fault_logits, y_fault) + self.reg_weight * self.reg_loss(
-            severity_pred, y_severity
-        )
+        clf = self.clf_loss(fault_logits, y_fault)
+        fault_mask = y_fault != 0
+        if fault_mask.any():
+            reg = self.reg_weight * self.reg_loss(severity_pred[fault_mask], y_severity[fault_mask])
+        else:
+            reg = torch.zeros(1, device=fault_logits.device).squeeze()
+        return clf + reg
 
 
 # ---------------------------------------------------------------------------
@@ -134,7 +138,7 @@ def train_model(
             print(f"  early stop at epoch {epoch} (best val macro-F1={best_f1:.4f})")
             break
 
-    model.load_state_dict(torch.load(checkpoint_path, map_location="cpu"))
+    model.load_state_dict(torch.load(checkpoint_path, map_location="cpu", weights_only=True))
     print(f"  best val macro-F1: {best_f1:.4f}")
 
 
@@ -166,7 +170,7 @@ def evaluate_model(model: nn.Module, test_loader: DataLoader) -> dict:
     sev_rmse = float(np.sqrt(mean_squared_error(all_sev_true[fault_mask], all_sev_pred[fault_mask])))
     sev_mae = float(mean_absolute_error(all_sev_true[fault_mask], all_sev_pred[fault_mask]))
 
-    class_labels = ["0_Normal", "1_Intake", "2_Compression", "3_Fuel"]
+    class_labels = [f"{k}_{v}" for k, v in sorted(FAULT_LABEL_MAP.items())]
     return {
         "macro_f1": round(float(macro_f1), 4),
         "per_class_f1": {label: round(float(f1), 4) for label, f1 in zip(class_labels, per_class_f1)},

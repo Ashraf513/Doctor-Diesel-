@@ -87,6 +87,7 @@ def diagnose(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
             "urgency": "NONE",
             "repair_summary": "No fault detected. Engine operating normally.",
             "sources": [],
+            "retrieved_chunks": [],
         }
 
     urgency = determine_urgency(severity, fault_type)
@@ -101,6 +102,7 @@ def diagnose(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
             "urgency": urgency,
             "repair_summary": "[RAG store not built — run: python -m src.rag.ingest]",
             "sources": [],
+            "retrieved_chunks": [],
         }
 
     from src.rag.generate import generate_repair_summary
@@ -119,6 +121,7 @@ def diagnose(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
             "urgency": urgency,
             "repair_summary": f"[No manual sections retrieved for fault '{fault_type}' — check fault_section_map.json]",
             "sources": [],
+            "retrieved_chunks": [],
         }
 
     rag_result = generate_repair_summary(fault_type, severity, chunks)
@@ -128,6 +131,15 @@ def diagnose(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
         "urgency": urgency,
         "repair_summary": rag_result["repair_summary"],
         "sources": rag_result["sources"],
+        "retrieved_chunks": [
+            {
+                "section_title": c["section_title"],
+                "excerpt": c["text"][:400].strip(),
+                "score": c["score"],
+                "source": c.get("source", "Perkins 1104E/1106E Troubleshooting Manual"),
+            }
+            for c in chunks[:3]
+        ],
     }
 
 

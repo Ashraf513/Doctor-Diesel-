@@ -10,6 +10,7 @@ Produces one report covering:
   2. Retrieval metrics (hit@1, hit@3, MRR, nDCG@5) using fault_section_map.json
      as ground truth
   3. Generation quality via LLM-as-judge (faithfulness, safety, relevance 1-5)
+  4. RAGAS metrics (Faithfulness, AnswerRelevancy, ContextPrecision, ContextRecall 0-1)
 
 This is the headline deliverable. Never cut it.
 """
@@ -422,6 +423,7 @@ def write_report(
     ml_results: dict,
     retrieval_results: dict,
     generation_results: dict,
+    ragas_results: dict,
 ) -> Path:
     """Combine all metric sections into one Markdown report."""
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
@@ -455,6 +457,14 @@ def write_report(
         "## 3. Generation Quality (LLM-as-Judge)",
         "",
         _nested_to_md(generation_results),
+        "",
+        "---",
+        "## 4. RAGAS Metrics (0–1, industry-standard)",
+        "",
+        "> Faithfulness, AnswerRelevancy, ContextPrecision, ContextRecall — scored by Claude Haiku.",
+        "> Complements Section 3: RAGAS uses a structured decomposition methodology vs. free-form judging.",
+        "",
+        _nested_to_md(ragas_results),
     ]
 
     report_path.write_text("\n".join(lines), encoding="utf-8")
@@ -520,7 +530,25 @@ def main() -> None:
         generation_results = {"status": f"FAILED — {exc}"}
         errors.append(f"Generation: {exc}")
 
-    report_path = write_report(comparison_results, ml_results, retrieval_results, generation_results)
+    print("Running RAGAS evaluation ...")
+    try:
+        from eval.ragas_eval import run_ragas_evaluation
+        ragas_results = run_ragas_evaluation()
+        if "faithfulness" in ragas_results:
+            print(
+                f"  faithfulness={ragas_results['faithfulness']} "
+                f"answer_relevancy={ragas_results['answer_relevancy']} "
+                f"context_precision={ragas_results['context_precision']} "
+                f"context_recall={ragas_results['context_recall']}"
+            )
+        else:
+            print(f"  {ragas_results.get('status', 'done')}")
+    except Exception as exc:
+        print(f"  ERROR: {exc}", file=sys.stderr)
+        ragas_results = {"status": f"FAILED — {exc}"}
+        errors.append(f"RAGAS: {exc}")
+
+    report_path = write_report(comparison_results, ml_results, retrieval_results, generation_results, ragas_results)
     print(f"\nEval report written to: {report_path}")
 
     if errors:
