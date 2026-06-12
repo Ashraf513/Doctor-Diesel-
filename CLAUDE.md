@@ -115,7 +115,7 @@ See `PROJECT_STATE.md` for current status. Gate checkers: `/pdm-ml-evaluator` (a
 
 ## Skills
 
-Nine phase-gated skills live in `.claude/skills/`. Invoke them in order via their slash command. The **orchestrator** is the conductor — call it first so it reads `PROJECT_STATE.md`, announces the active phase, and tells you which skill to invoke next.
+Ten phase-gated skills live in `.claude/skills/`. Invoke them in order via their slash command. The **orchestrator** is the conductor — call it first so it reads `PROJECT_STATE.md`, announces the active phase, and tells you which skill to invoke next.
 
 | Slash command | Phase | Owns | Gate checker |
 |---|---|---|---|
@@ -128,6 +128,7 @@ Nine phase-gated skills live in `.claude/skills/`. Invoke them in order via thei
 | `/pdm-integration-engineer` | 4 | LangGraph supervisor, diagnose() entry point | — |
 | `/pdm-eval-harness` | 5 | Unified eval report: ML + retrieval + LLM-as-judge | — |
 | `/pdm-deployment-engineer` | 6 | FastAPI, Docker, LangSmith tracing, README, demo | — |
+| `/pdm-demo-ui` | 6 (parallel) | HTML eval report with charts, demo frontend, result card design, semantic urgency colors | — |
 
 **Workflow rule:** invoke `/pdm-orchestrator` at the start of each session — it outputs a 3-line status block, the current gate color, and the next skill to invoke. Never advance to a later phase while a gate is red.
 

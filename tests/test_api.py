@@ -26,7 +26,7 @@ def client():
     with (
         patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts),
         patch("src.api.main.predict_fault", return_value=_MOCK_PREDICT),
-        patch("src.api.main.diagnose", return_value=_MOCK_DIAGNOSE),
+        patch("src.api.main.run_diagnosis", return_value=_MOCK_DIAGNOSE),
     ):
         with TestClient(api_main.app) as c:
             yield c
@@ -107,3 +107,31 @@ def test_predict_returns_non_negative_severity(client):
     r = client.post("/predict", json=_GOOD_PAYLOAD)
     assert r.status_code == 200
     assert r.json()["severity"] >= 0.0
+
+
+def test_diagnose_returns_503_on_llm_config_error():
+    """EnvironmentError from LLM (missing API key) must map to 503."""
+    mock_artifacts = (MagicMock(), MagicMock(), MagicMock(), MagicMock())
+    with (
+        patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts),
+        patch("src.api.main.predict_fault", return_value=_MOCK_PREDICT),
+        patch("src.api.main.run_diagnosis", side_effect=EnvironmentError("ANTHROPIC_API_KEY not set")),
+    ):
+        with TestClient(api_main.app) as c:
+            r = c.post("/diagnose", json=_GOOD_PAYLOAD)
+    assert r.status_code == 503
+    assert "LLM configuration error" in r.json()["detail"]
+
+
+def test_diagnose_returns_502_on_llm_service_error():
+    """RuntimeError from Anthropic API must map to 502."""
+    mock_artifacts = (MagicMock(), MagicMock(), MagicMock(), MagicMock())
+    with (
+        patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts),
+        patch("src.api.main.predict_fault", return_value=_MOCK_PREDICT),
+        patch("src.api.main.run_diagnosis", side_effect=RuntimeError("rate limit")),
+    ):
+        with TestClient(api_main.app) as c:
+            r = c.post("/diagnose", json=_GOOD_PAYLOAD)
+    assert r.status_code == 502
+    assert "LLM service error" in r.json()["detail"]

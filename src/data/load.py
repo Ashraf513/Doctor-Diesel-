@@ -3,14 +3,6 @@ from pathlib import Path
 import pandas as pd
 
 
-def load_noise_level_csv(csv_path: str) -> pd.DataFrame:
-    """Load a single noise-level CSV file."""
-    path = Path(csv_path)
-    if not path.exists():
-        raise FileNotFoundError(f"Dataset file not found: {csv_path}")
-    return pd.read_csv(path)
-
-
 def load_all_noise_levels(csv_dir: str) -> dict[str, pd.DataFrame]:
     """Load all noise-level CSVs keyed by filename stem."""
     csv_dir_path = Path(csv_dir)

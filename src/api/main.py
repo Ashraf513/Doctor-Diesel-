@@ -15,7 +15,7 @@ except ImportError:
 
 from src.api.schemas import DiagnosisResult, FeatureVector, FaultPrediction
 from src.data.constants import REPO_ROOT
-from src.integration.diagnose import diagnose
+from src.integration.supervisor import run_diagnosis
 from src.ml.predict import load_inference_artifacts, predict_fault
 
 logger = logging.getLogger("diesel_pdm.api")
@@ -113,7 +113,14 @@ def predict_endpoint(request: FeatureVector) -> FaultPrediction:
 
 @app.post("/diagnose", response_model=DiagnosisResult)
 def diagnose_endpoint(request: FeatureVector) -> DiagnosisResult:
-    """Full predict→fix loop: fault prediction + RAG repair guidance."""
+    """Full predict→fix loop via LangGraph supervisor: fault prediction + RAG repair guidance."""
     raw_row = np.array(request.features, dtype=np.float32)
-    result = diagnose(raw_row, artifacts=_artifacts)
+    try:
+        result = run_diagnosis(raw_row, artifacts=_artifacts)
+    except EnvironmentError as exc:
+        raise HTTPException(status_code=503, detail=f"LLM configuration error: {exc}")
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=f"LLM service error: {exc}")
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=f"Diagnosis error: {exc}")
     return DiagnosisResult(**result)

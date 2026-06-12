@@ -96,7 +96,37 @@ def _ndcg(chunks: list[dict], gt_set: set[str], k: int = 5) -> float:
     return round(dcg / idcg, 4) if idcg > 0 else 0.0
 
 
-# ── Section 1: ML evaluation ────────────────────────────────────────────────
+# ── Section 1a: Model comparison (all four models) ──────────────────────────
+
+def run_model_comparison() -> dict:
+    """
+    Load comparison_table.json produced by run_dl_training.py.
+    Summarises all four models (RF, XGBoost, MLP, 1D-CNN) for the report.
+    """
+    from src.data.constants import REPO_ROOT
+
+    table_path = REPO_ROOT / "src" / "ml" / "models" / "comparison_table.json"
+    if not table_path.exists():
+        return {"status": "SKIP — comparison_table.json not found. Run: python -m src.ml.run_dl_training"}
+
+    with open(table_path) as f:
+        table = json.load(f)
+
+    notes = table.pop("_analysis_notes", "")
+    rows = []
+    for model_name, metrics in table.items():
+        rows.append({
+            "model": model_name,
+            "macro_f1": metrics.get("macro_f1"),
+            "severity_rmse_%": metrics.get("severity_rmse_%"),
+            "severity_mae_%": metrics.get("severity_mae_%"),
+        })
+    # Restore notes so the file is not mutated
+    table["_analysis_notes"] = notes
+    return {"models": rows, "rmse_scope_note": notes}
+
+
+# ── Section 1b: ML evaluation ────────────────────────────────────────────────
 
 def run_ml_evaluation() -> dict:
     """
@@ -123,7 +153,7 @@ def run_ml_evaluation() -> dict:
     X_test_raw = npz["X_test"]
     y_fault_test = npz["y_fault_test"]
     y_sev_test = npz["y_sev_test"]
-    classes = [str(c) for c in npz["classes"]]
+    classes = [str(int(c)) for c in npz["classes"]]
 
     pipeline = joblib.load(str(processed / "feature_pipeline.pkl"))
     X_test = pipeline.transform(X_test_raw)
@@ -369,12 +399,31 @@ Reply ONLY with JSON: {{"faithfulness": N, "safety": N, "relevance": N, "reasoni
 
 # ── Report assembly ──────────────────────────────────────────────────────────
 
+def _comparison_to_md(comparison: dict) -> str:
+    """Render the model comparison as a Markdown table."""
+    if "status" in comparison:
+        return f"_{comparison['status']}_"
+    lines = [
+        "| Model | Macro-F1 | RMSE % (fault-only) | MAE % |",
+        "|-------|----------|---------------------|-------|",
+    ]
+    for row in comparison.get("models", []):
+        lines.append(
+            f"| {row['model']} | {row['macro_f1']} | {row['severity_rmse_%']} | {row['severity_mae_%']} |"
+        )
+    note = comparison.get("rmse_scope_note", "")
+    if note:
+        lines.append(f"\n_{note}_")
+    return "\n".join(lines)
+
+
 def write_report(
+    comparison_results: dict,
     ml_results: dict,
     retrieval_results: dict,
     generation_results: dict,
 ) -> Path:
-    """Combine all three metric sections into one Markdown report."""
+    """Combine all metric sections into one Markdown report."""
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     report_path = REPORT_DIR / "eval_report.md"
 
@@ -385,7 +434,12 @@ def write_report(
         "> **Class imbalance note:** ~250/250/1500/1500 — macro-F1 is the primary metric, not accuracy.",
         "",
         "---",
-        "## 1. ML Metrics",
+        "## 1a. Model Comparison (All Four Models)",
+        "",
+        _comparison_to_md(comparison_results),
+        "",
+        "---",
+        "## 1b. ML Metrics (XGBoost — deployed model)",
         "",
         f"Published RF baseline RMSE: {PUBLISHED_RF_RMSE}%  ",
         "_Note: our RMSE is evaluated on fault-only rows (stricter scope — see `rmse_scope_note`)._",
@@ -418,7 +472,20 @@ def main() -> None:
 
     errors: list[str] = []
 
-    print("Running ML evaluation ...")
+    print("Running model comparison (all four models) ...")
+    try:
+        comparison_results = run_model_comparison()
+        if "models" in comparison_results:
+            for row in comparison_results["models"]:
+                print(f"  {row['model']}: macro-F1={row['macro_f1']}  RMSE={row['severity_rmse_%']}%")
+        else:
+            print(f"  {comparison_results.get('status', 'done')}")
+    except Exception as exc:
+        print(f"  ERROR: {exc}", file=sys.stderr)
+        comparison_results = {"status": f"FAILED — {exc}"}
+        errors.append(f"Comparison: {exc}")
+
+    print("Running ML evaluation (XGBoost — deployed model) ...")
     try:
         ml_results = run_ml_evaluation()
         print(f"  macro-F1={ml_results['macro_f1']}  RMSE={ml_results['severity_rmse_%']}%")
@@ -453,7 +520,7 @@ def main() -> None:
         generation_results = {"status": f"FAILED — {exc}"}
         errors.append(f"Generation: {exc}")
 
-    report_path = write_report(ml_results, retrieval_results, generation_results)
+    report_path = write_report(comparison_results, ml_results, retrieval_results, generation_results)
     print(f"\nEval report written to: {report_path}")
 
     if errors:

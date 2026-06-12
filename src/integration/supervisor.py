@@ -142,15 +142,28 @@ def build_supervisor_graph():
 _supervisor_graph = None
 
 
-def run_diagnosis(raw_row: np.ndarray) -> dict:
+def run_diagnosis(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
     """
     Run the LangGraph supervisor on a single raw feature row.
     Returns the same dict shape as diagnose() in diagnose.py.
 
+    Pass pre-loaded artifacts (keys: pipeline, clf, reg, encoder, optionally
+    store + fault_map) from the API lifespan to avoid re-loading from disk.
+    Without artifacts the supervisor uses its own module-level lazy caches.
+
     LangSmith traces each invocation as a named run in the 'diesel-pdm' project
     when LANGSMITH_API_KEY + LANGCHAIN_TRACING_V2=true are set.
     """
-    global _supervisor_graph
+    global _supervisor_graph, _ml_cache, _rag_cache
+
+    # Pre-populate caches from caller-supplied artifacts so nodes don't reload.
+    if artifacts is not None:
+        ml_keys = ("pipeline", "clf", "reg", "encoder")
+        if all(k in artifacts for k in ml_keys):
+            _ml_cache = {k: artifacts[k] for k in ml_keys}
+        if "store" in artifacts and "fault_map" in artifacts:
+            _rag_cache = {"store": artifacts["store"], "fault_map": artifacts["fault_map"]}
+
     if _supervisor_graph is None:
         _supervisor_graph = build_supervisor_graph()
 

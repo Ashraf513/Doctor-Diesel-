@@ -32,11 +32,14 @@ Retrieved manual sections:
 Provide a concise, safety-first repair summary:"""
 
 
+_DEFAULT_MODEL = "claude-sonnet-4-6"
+
+
 def generate_repair_summary(
     fault_type: str,
     severity: float,
     retrieved_chunks: list[dict],
-    model: str = "claude-sonnet-4-6",
+    model: str | None = None,
 ) -> dict:
     """
     Call Claude API with retrieved context → grounded, cited repair summary.
@@ -57,12 +60,13 @@ def generate_repair_summary(
     if not api_key:
         raise EnvironmentError("ANTHROPIC_API_KEY not set — add it to .env")
 
+    resolved_model = model or os.environ.get("CLAUDE_MODEL", _DEFAULT_MODEL)
     client = anthropic.Anthropic(api_key=api_key)
     prompt = build_repair_prompt(fault_type, severity, retrieved_chunks)
 
     try:
         response = client.messages.create(
-            model=model,
+            model=resolved_model,
             max_tokens=1024,
             messages=[{"role": "user", "content": prompt}],
         )

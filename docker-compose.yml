@@ -10,9 +10,10 @@ services:
       - ./src/ml/models:/app/src/ml/models:ro
       - ./rag_store:/app/rag_store:ro
     healthcheck:
-      # Use python (always available) instead of curl (not in slim images)
+      # /health is the liveness probe (process up). /health/ready would cause
+      # Docker to restart-loop if ML artifacts fail to load on startup.
       test: ["CMD", "python", "-c",
-             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
       timeout: 10s
       retries: 3

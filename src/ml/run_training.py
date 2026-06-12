@@ -170,6 +170,8 @@ def main() -> None:
     print(f"\nComparison table saved: {table_path}")
     print("\n=== Phase 2 summary ===")
     for model_name, m in comparison.items():
+        if model_name.startswith("_"):
+            continue
         beat = "BEAT" if m["beats_published_baseline"] else "MISS"
         print(f"  {model_name:<15} macro-F1={m['macro_f1']:.4f}  "
               f"RMSE={m['severity_rmse_%']:.4f}%  baseline {beat}")

@@ -6,6 +6,7 @@ Usage:
 """
 import argparse
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -17,12 +18,29 @@ from src.data.preprocess import load_pipeline
 MODELS_DIR = Path(__file__).parent / "models"
 PROCESSED_DIR = REPO_ROOT / "data" / "processed"
 
+# Supported model names → classifier/regressor file stems.
+_MODEL_FILES: dict[str, tuple[str, str]] = {
+    "xgboost": ("xgb_classifier.pkl", "xgb_regressor.pkl"),
+    "rf":      ("rf_classifier.pkl",  "rf_regressor.pkl"),
+}
+_DEFAULT_MODEL = "xgboost"
 
-def load_inference_artifacts() -> tuple:
-    """Load pipeline, classifier, regressor, and label encoder from disk."""
+
+def load_inference_artifacts(model_name: str | None = None) -> tuple:
+    """Load pipeline, classifier, regressor, and label encoder from disk.
+
+    model_name: "xgboost" (default) or "rf". Falls back to the MODEL_NAME
+    environment variable, then to "xgboost".
+    """
+    resolved = (model_name or os.environ.get("MODEL_NAME", _DEFAULT_MODEL)).lower()
+    if resolved not in _MODEL_FILES:
+        raise ValueError(
+            f"Unknown model '{resolved}'. Supported: {list(_MODEL_FILES)}"
+        )
+    clf_file, reg_file = _MODEL_FILES[resolved]
     pipeline = load_pipeline(str(PROCESSED_DIR / "feature_pipeline.pkl"))
-    clf = joblib.load(MODELS_DIR / "xgb_classifier.pkl")
-    reg = joblib.load(MODELS_DIR / "xgb_regressor.pkl")
+    clf = joblib.load(MODELS_DIR / clf_file)
+    reg = joblib.load(MODELS_DIR / reg_file)
     encoder = joblib.load(PROCESSED_DIR / "label_encoder.pkl")
     return pipeline, clf, reg, encoder
 

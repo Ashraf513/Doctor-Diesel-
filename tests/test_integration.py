@@ -12,12 +12,21 @@ def test_high_severity_is_urgent():
     assert determine_urgency(40.0, "Normal") == "HIGH"
 
 
-def test_compression_fault_is_always_high():
-    assert determine_urgency(5.0, "Compression") == "HIGH"
+def test_compression_fault_above_floor_is_high():
+    assert determine_urgency(15.0, "Compression") == "HIGH"
 
 
-def test_fuel_fault_is_always_high():
-    assert determine_urgency(5.0, "Fuel") == "HIGH"
+def test_fuel_fault_above_floor_is_high():
+    assert determine_urgency(15.0, "Fuel") == "HIGH"
+
+
+def test_compression_fault_below_floor_is_not_high():
+    # Severity below the risk-fault floor — falls through to normal thresholds.
+    assert determine_urgency(5.0, "Compression") == "LOW"
+
+
+def test_fuel_fault_below_floor_is_not_high():
+    assert determine_urgency(5.0, "Fuel") == "LOW"
 
 
 def test_medium_severity_intake_is_medium():

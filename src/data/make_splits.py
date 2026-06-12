@@ -121,9 +121,9 @@ def main() -> None:
         },
         "severity_range_train": [float(ys_tr.min()), float(ys_tr.max())],
         "artifacts": {
-            "pipeline": str(pipeline_path.relative_to(REPO_ROOT)),
-            "label_encoder": str(encoder_path.relative_to(REPO_ROOT)),
-            "splits": str(npz_path.relative_to(REPO_ROOT)),
+            "pipeline": str(pipeline_path.resolve().relative_to(REPO_ROOT.resolve())),
+            "label_encoder": str(encoder_path.resolve().relative_to(REPO_ROOT.resolve())),
+            "splits": str(npz_path.resolve().relative_to(REPO_ROOT.resolve())),
         },
     }
     with open(processed_dir / "splits_manifest.json", "w") as f:

@@ -18,7 +18,15 @@ def make_stratified_splits(
     y_severity: np.ndarray,
     seed: int = 42,
 ) -> tuple:
-    """Stratified 70 / 15 / 15 split on fault type, sealing the test set."""
+    """Stratified 70 / 15 / 15 split on fault type, sealing the test set.
+
+    NPZ output keys (splits_60dB.npz):
+        X_train, X_val, X_test          — raw 84-feature arrays (pipeline not applied)
+        y_fault_train, y_fault_val, y_fault_test — integer fault labels 0-3
+        y_sev_train, y_sev_val, y_sev_test       — float severity 0-50.8%
+        feature_cols                    — column name list
+        classes                         — integer array [0,1,2,3] (object dtype)
+    """
     X_train, X_temp, yf_train, yf_temp, ys_train, ys_temp = train_test_split(
         X, y_fault, y_severity,
         test_size=0.30,

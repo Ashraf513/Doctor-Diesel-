@@ -19,6 +19,9 @@ _DEFAULT_MAP_PATH = str(REPO_ROOT / "data" / "fault_section_map.json")
 
 _URGENCY_THRESHOLDS = {"HIGH": 35, "MEDIUM": 15}
 _HIGH_RISK_FAULTS = {"Compression", "Fuel"}
+# Minimum severity for risk-fault elevation. Below this, fall through to
+# normal severity thresholds so a 1% Compression read isn't paged HIGH.
+_RISK_FAULT_SEVERITY_FLOOR = 10.0
 
 # Module-level lazy cache so the Chroma store + embedding model load only once,
 # regardless of whether the caller supplies an artifacts dict or not.
@@ -38,8 +41,15 @@ def _get_rag_artifacts(store_dir: str, map_path: str):
 
 
 def determine_urgency(severity: float, fault_type: str) -> str:
-    """Map severity percentage + fault type to urgency level."""
-    if severity > _URGENCY_THRESHOLDS["HIGH"] or fault_type in _HIGH_RISK_FAULTS:
+    """Map severity percentage + fault type to urgency level.
+
+    Compression and Fuel faults are elevated to HIGH when severity exceeds the
+    risk-fault floor. Below the floor their urgency follows normal thresholds
+    so a near-zero reading does not page HIGH.
+    """
+    if fault_type in _HIGH_RISK_FAULTS and severity >= _RISK_FAULT_SEVERITY_FLOOR:
+        return "HIGH"
+    if severity > _URGENCY_THRESHOLDS["HIGH"]:
         return "HIGH"
     if severity > _URGENCY_THRESHOLDS["MEDIUM"]:
         return "MEDIUM"
