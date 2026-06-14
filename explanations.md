@@ -24,6 +24,7 @@
 15. [Potential Improvements](#15-potential-improvements)
 16. [How to Defend This Project](#16-how-to-defend-this-project)
 17. [Keywords Glossary](#17-keywords-glossary)
+18. [AI Engineering Competency Map](#18-ai-engineering-competency-map)
 
 ---
 
@@ -959,6 +960,144 @@ A list of all technical terms used in this project, explained simply:
 | **Confidence** | The model's predicted probability that its chosen class is correct (max of softmax output). |
 | **Urgency** | A human-readable triage level (NONE/LOW/MEDIUM/HIGH) derived from severity + fault type. |
 | **Inference** | Running a trained model on new data (as opposed to training the model). |
+
+---
+
+---
+
+## 18. AI Engineering Competency Map
+
+This section answers one question: **for each core AI engineering competency, where in Doctor Diesel is it demonstrated?**
+
+Use this when preparing for interviews or when explaining the project to a senior engineer.
+
+---
+
+### 18.1 Model Selection
+
+**Rule:** start with the cheapest model that solves the problem; upgrade only when evaluation shows failure.
+
+| Component | Model | Why this one |
+|-----------|-------|--------------|
+| Fault classifier | XGBoost | 60 clean tabular features — gradient-boosted trees dominate here; DL tested (MLP + 1D-CNN) but trees matched or beat them on clean data |
+| Severity regressor | XGBoost | Same feature set; trained fault-only to avoid trivially-correct Normal predictions |
+| RAG generation | Claude claude-sonnet-4-6 | Reliable grounding instruction-following; cost-appropriate for structured output |
+| Embeddings | all-MiniLM-L6-v2 (384-dim) | Fast, accurate for a 118-chunk corpus; no GPU needed |
+
+**Where to show this:** the comparison table in section 7 (`src/ml/models/comparison_table.json`), plus the rationale in section 13.
+
+---
+
+### 18.2 Prompt Engineering
+
+The RAG generation prompt (in `src/rag/generate.py`) encodes every major prompt-engineering principle:
+
+- **Role:** "You are a diesel engine service assistant."
+- **Explicit constraint:** "Use ONLY the manual sections below. Do NOT invent steps, torque specs, or procedures not present in the provided text."
+- **Output format enforced:** safety warning first → numbered steps → section citations in brackets.
+- **Anti-hallucination guard:** `raise ValueError` if no chunks retrieved — never call the LLM with empty context.
+- **Temperature = 0:** repair procedures must be deterministic and reproducible, never creative.
+
+**Where to show this:** `src/rag/generate.py`, eval harness faithfulness scores (section 10).
+
+---
+
+### 18.3 Context Management
+
+The Perkins manual is 224 pages — far too large to fit in one LLM call. Decisions:
+
+- **RAG over stuffing:** retrieve top-5 relevant chunks (~2,000 tokens), not the whole PDF.
+- **Semantic chunking:** SMCS-code boundaries produce 118 semantically complete chunks. Fixed-size windows were rejected because they cut procedures mid-step.
+- **Normal short-circuit:** fault_type == Normal → skip all RAG entirely (no embedding call, no ChromaDB query, no LLM call).
+- **Fault-routed queries:** different natural-language query strings per fault type — sharper retrieval without metadata filters.
+
+**Where to show this:** `src/rag/ingest.py` (chunking), `src/rag/retrieve.py` (queries), `src/integration/diagnose.py` (Normal short-circuit).
+
+---
+
+### 18.4 Evaluation
+
+> *"If an interviewer asks 'how do you know it works?' — the eval harness is the answer."*
+
+- **Define correct first:** ground truth in `data/fault_section_map.json`; published RMSE baseline from Cardoso 2023.
+- **Three evaluation layers in one report:** ML metrics vs. baseline, retrieval hit@k/MRR/nDCG, LLM-as-judge generation quality.
+- **LLM-as-judge rubric:** faithfulness / safety / relevance scored 1–5 with explicit criteria. Reproducible, cheap to run in CI.
+- **Honest caveats in the report itself:** F1=1.0 explained, RMSE scope difference documented, self-judge bias acknowledged.
+
+**Where to show this:** `eval/run.py`, `reports/eval_report.md` (generated), section 10 of this document.
+
+---
+
+### 18.5 Tool Use and Agentic Design
+
+- **LangGraph supervisor:** `ml_node` → `rag_node`. State flows as a TypedDict accumulating results at each node.
+- **Why LangGraph over a plain chain:** observability — every node's I/O and latency is recorded in LangSmith and replayable.
+- **Plain-pipeline fallback:** `diagnose.py` implements the same logic as a plain Python chain — system is never blocked by orchestration failures.
+- **Human-in-the-loop:** urgency triage (NONE/LOW/MEDIUM/HIGH) surfaces to the technician before they act. AI diagnoses, human decides.
+
+**Where to show this:** `src/integration/supervisor.py` (LangGraph), `src/integration/diagnose.py` (fallback), section 9 of this document.
+
+---
+
+### 18.6 RAG Architecture
+
+| Decision | Chosen | Rejected alternative |
+|----------|--------|----------------------|
+| Vector store | ChromaDB | FAISS — invisible speed advantage at 118 chunks; ChromaDB persists automatically |
+| Retrieval | Dense-only | Hybrid BM25+dense — hit@1=100% with tuned queries; BM25 reserved for future CID/FMI code lookups |
+| Re-ranking | None (future work) | Cross-encoder re-ranker — improves ordering on large corpora |
+| Chunking | SMCS code boundaries | Fixed-size windows — split procedures mid-step |
+
+**Where to show this:** `src/rag/ingest.py`, `src/rag/retrieve.py`, retrieval metrics in section 10.
+
+---
+
+### 18.7 Safety and Alignment
+
+- **Cardinal rule** (`src/rag/generate.py`): `raise ValueError` if no chunks retrieved — the LLM must never generate without a source.
+- **Grounding instruction:** prompt prohibits inventing steps, torque specs, or anything not in the retrieved context.
+- **Safety-first output:** every generated summary leads with the manual's safety warning for that fault.
+- **Input validation** (`src/api/main.py`): Pydantic rejects wrong feature counts, `inf`, and `nan` at the API boundary.
+- **Proactive caveat disclosure:** synthetic-data limitation stated in README, data contract, eval report, and every interview answer.
+
+**Where to show this:** `src/rag/generate.py`, `src/api/main.py`, `DATA_CONTRACT.md`.
+
+---
+
+### 18.8 Latency and Cost
+
+- **Normal short-circuit:** skip embedding + ChromaDB + LLM for healthy engines — the most common real-world case.
+- **Startup loading:** all ML artifacts and RAG store loaded once at server startup (FastAPI lifespan), not per request.
+- **Latency middleware:** wall-clock time logged per request; `X-Response-Time-Ms` header for client-side measurement.
+- **Multi-stage Docker build:** compiler not shipped to production — smaller image, smaller attack surface.
+- **Identified future optimizations:** async FastAPI endpoints (LLM calls are I/O-bound); request batching; streaming tokens for perceived latency.
+
+**Where to show this:** `src/api/main.py` (middleware, lifespan), `Dockerfile` (multi-stage build), section 11 of this document.
+
+---
+
+### 18.9 Observability
+
+- **LangSmith tracing:** every `diagnose()` call creates a named run with per-node latency, inputs, and outputs — visible at smith.langchain.com.
+- **Structured request logging:** method, path, status code, and duration on every HTTP request.
+- **Readiness probe:** `/health/ready` returns 503 until all artifacts are loaded — no silent degraded state.
+- **Eval report as a CI artifact:** `python -m eval.run` is reproducible and comparable across model versions.
+
+**Where to show this:** `src/api/main.py`, `src/integration/supervisor.py`, section 11 of this document.
+
+---
+
+### 18.10 Architecture Pattern
+
+Doctor Diesel uses three patterns in combination:
+
+| Pattern | Applied where | Why |
+|---------|--------------|-----|
+| **RAG** | Fault → manual retrieval → grounded generation | Prevents hallucination; grounds output in authoritative source |
+| **Orchestrator + subagents** | LangGraph supervisor → ml_node + rag_node | Observable, extensible multi-step workflow |
+| **Gated pipeline** | Phase gates (0→1→2→3→4→5→6) | Prevents building on a broken foundation; each gate is binary pass/fail |
+
+**Single entry point rule:** `diagnose()` is the only path into the full loop — from the API, from LangGraph, from the eval harness, and from direct Python calls. One function to instrument, validate, and test.
 
 ---
 

@@ -7,6 +7,16 @@
 
 ---
 
+> **ARCHIVED — Project complete as of June 2026. All 6 phases delivered. Phase gates: all green.**
+>
+> This document records the original build plan written before construction began. Read it to understand the reasoning behind architectural choices. A few recommendations below were superseded by what was actually discovered during the build — key corrections are noted inline. For what was actually built and why, see `explanations.md`.
+>
+> **Known superseded recommendations in this document:**
+> - Step 0.2 Option A (`scipy.io.loadmat`) — **does not work** on these `.mat` files (MATLAB MCOS table objects). Actual solution: custom pure-Python MCOS parser (`mat_to_csv.py`). See correction note at Step 0.2.
+> - Deep learning comparison was fully completed (MLP + 1D-CNN), not cut. See Phase 2 results in `explanations.md`.
+
+---
+
 ## How to read this plan
 
 Each step has: **the decision**, **your options (with a recommendation)**, **what you build**, and a **checkpoint** (a concrete "done when" test). Don't move past a checkpoint until it's green. The checkpoints are deliberately small so you always have a working thing.
@@ -39,11 +49,11 @@ Layer 6  Deploy & Story     (Docker, FastAPI, observability, CV/demo)
 **Checkpoint 0.1:** `git clone` → install → `python -c "import project"` runs clean on a fresh env.
 
 ### Step 0.2 — Dataset load + first look
-> **Reality note:** the dataset is already on disk under `Diesel Engine Faults Features Dataset (3500-DEFault)/` as **four MATLAB `.mat` files**, not a Kaggle CSV: `Features_2500RPM_{0,15,30,60}dB_full.mat` (MATLAB v5, loadable with `scipy.io.loadmat` — no Kaggle download, no `h5py` needed). The four files are the same scenarios at four noise levels (the `dB` suffix; treat higher dB as cleaner until confirmed). **Confirm this on load — do not assume.**
+> **Reality note:** the dataset is already on disk under `Diesel Engine Faults Features Dataset (3500-DEFault)/` as **four MATLAB `.mat` files**, not a Kaggle CSV: `Features_2500RPM_{0,15,30,60}dB_full.mat`. The four files are the same scenarios at four noise levels (the `dB` suffix; treat higher dB as cleaner until confirmed). **Confirm this on load — do not assume.**
 
 **Decision:** how to get from `.mat` to a tabular frame.
-- **Option A (recommended):** write a `load_mat.py` that `scipy.io.loadmat`s a chosen file, inspects the top-level keys / struct fields, and converts the feature matrix + labels into a pandas DataFrame. Persist a canonical `data/processed/*.parquet` (or CSV) so everything downstream reads one clean tabular source.
-- Option B: cite the Mendeley/IEEE original + Kaggle CSV mirror (`sujaykapadnis/diesel-engine-faults-features-dataset-3500`) in the README for provenance, but build from the local `.mat` you already have.
+- ~~**Option A (recommended):** write a `load_mat.py` that `scipy.io.loadmat`s a chosen file~~ — **⚠️ SUPERSEDED: `scipy.io.loadmat` cannot read these files.** They store MATLAB MCOS table objects (not simple structs). `scipy`, `h5py`, and Octave were all attempted. **What actually worked:** a custom pure-Python MCOS binary parser (`mat_to_csv.py`) that reads the file subsystem directly. Output verified bit-faithful. See `explanations.md` section 5 and `src/data/mat_to_csv.py`.
+- Option B: cite the Mendeley/IEEE original + Kaggle CSV mirror (`sujaykapadnis/diesel-engine-faults-features-dataset-3500`) in the README for provenance — this also works as a fallback.
 
 **Build:** `load_mat.py` (idempotent) → load → print top-level keys, array shapes/dtypes, `df.shape`, `df.head()`, target distributions. **First job is to confirm structure**: how many rows, how many feature columns (the plan expects ~84), and where the `fault_type` and `severity` labels live (embedded in the `.mat`, or implied by file/group).
 

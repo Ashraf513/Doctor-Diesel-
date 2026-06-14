@@ -5,6 +5,7 @@ Usage:
     python -m src.ml.predict --row 0
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -26,11 +27,26 @@ _MODEL_FILES: dict[str, tuple[str, str]] = {
 _DEFAULT_MODEL = "xgboost"
 
 
+def _file_md5(path: Path) -> str:
+    """Return the first 8 hex chars of a file's MD5 hash, or 'unknown' if missing."""
+    h = hashlib.md5()
+    try:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+        return h.hexdigest()[:8]
+    except FileNotFoundError:
+        return "unknown"
+
+
 def load_inference_artifacts(model_name: str | None = None) -> tuple:
-    """Load pipeline, classifier, regressor, and label encoder from disk.
+    """Load pipeline, classifier, regressor, label encoder, and version info from disk.
 
     model_name: "xgboost" (default) or "rf". Falls back to the MODEL_NAME
     environment variable, then to "xgboost".
+
+    Returns: (pipeline, clf, reg, encoder, version_info)
+    version_info = {"model_name": str, "clf_hash": str, "reg_hash": str}
     """
     resolved = (model_name or os.environ.get("MODEL_NAME", _DEFAULT_MODEL)).lower()
     if resolved not in _MODEL_FILES:
@@ -42,7 +58,12 @@ def load_inference_artifacts(model_name: str | None = None) -> tuple:
     clf = joblib.load(MODELS_DIR / clf_file)
     reg = joblib.load(MODELS_DIR / reg_file)
     encoder = joblib.load(PROCESSED_DIR / "label_encoder.pkl")
-    return pipeline, clf, reg, encoder
+    version_info = {
+        "model_name": resolved,
+        "clf_hash": _file_md5(MODELS_DIR / clf_file),
+        "reg_hash": _file_md5(MODELS_DIR / reg_file),
+    }
+    return pipeline, clf, reg, encoder, version_info
 
 
 def predict_fault(
@@ -82,7 +103,7 @@ if __name__ == "__main__":
     parser.add_argument("--row", type=int, default=0, help="Row index from data/processed/splits_60dB.npz test set")
     args = parser.parse_args()
 
-    pipeline, clf, reg, encoder = load_inference_artifacts()
+    pipeline, clf, reg, encoder, version_info = load_inference_artifacts()
 
     npz_path = PROCESSED_DIR / "splits_60dB.npz"
     if npz_path.exists():

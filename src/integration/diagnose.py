@@ -7,6 +7,7 @@ Smoke test:
     python -m src.integration.diagnose --row 0
 """
 import os
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -25,18 +26,19 @@ _RISK_FAULT_SEVERITY_FLOOR = 10.0
 
 # Module-level lazy cache so the Chroma store + embedding model load only once,
 # regardless of whether the caller supplies an artifacts dict or not.
+_rag_lock = threading.Lock()
 _rag_store = None
 _rag_fault_map: dict | None = None
 
 
 def _get_rag_artifacts(store_dir: str, map_path: str):
     global _rag_store, _rag_fault_map
-    # Check both vars: if a previous call partially failed, re-attempt.
-    if _rag_store is None or _rag_fault_map is None:
-        from src.rag.ingest import load_chroma_store
-        from src.rag.retrieve import load_fault_section_map
-        _rag_store = load_chroma_store(store_dir)
-        _rag_fault_map = load_fault_section_map(map_path)
+    with _rag_lock:
+        if _rag_store is None or _rag_fault_map is None:
+            from src.rag.ingest import load_chroma_store
+            from src.rag.retrieve import load_fault_section_map
+            _rag_store = load_chroma_store(store_dir)
+            _rag_fault_map = load_fault_section_map(map_path)
     return _rag_store, _rag_fault_map
 
 
@@ -75,7 +77,7 @@ def diagnose(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
             artifacts["encoder"],
         )
     else:
-        pipeline, clf, reg, encoder = load_inference_artifacts()
+        pipeline, clf, reg, encoder, _ = load_inference_artifacts()
         prediction = predict_fault(raw_row, pipeline, clf, reg, encoder)
 
     fault_type = prediction["fault_type"]

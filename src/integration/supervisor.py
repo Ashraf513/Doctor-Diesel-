@@ -7,6 +7,7 @@ LangSmith tracing activates automatically when LANGSMITH_API_KEY and
 LANGCHAIN_TRACING_V2=true are set in the environment (.env loaded at startup).
 """
 import os
+import threading
 from pathlib import Path
 from typing import TypedDict
 
@@ -17,7 +18,7 @@ from src.data.constants import REPO_ROOT
 # LangSmith tracing — no-op if env vars are absent
 try:
     from dotenv import load_dotenv
-    load_dotenv()
+    load_dotenv(override=True)
 except ImportError:
     pass
 
@@ -32,26 +33,31 @@ _DEFAULT_MAP_PATH = str(REPO_ROOT / "data" / "fault_section_map.json")
 
 _ml_cache: dict | None = None
 _rag_cache: dict | None = None
+_ml_lock = threading.Lock()
+_rag_lock = threading.Lock()
+_graph_lock = threading.Lock()
 
 
 def _get_ml_artifacts() -> dict:
     global _ml_cache
-    if _ml_cache is None:
-        from src.ml.predict import load_inference_artifacts
-        pipeline, clf, reg, encoder = load_inference_artifacts()
-        _ml_cache = {"pipeline": pipeline, "clf": clf, "reg": reg, "encoder": encoder}
+    with _ml_lock:
+        if _ml_cache is None:
+            from src.ml.predict import load_inference_artifacts
+            pipeline, clf, reg, encoder, _ = load_inference_artifacts()
+            _ml_cache = {"pipeline": pipeline, "clf": clf, "reg": reg, "encoder": encoder}
     return _ml_cache
 
 
 def _get_rag_artifacts(store_dir: str, map_path: str) -> dict:
     global _rag_cache
-    if _rag_cache is None:
-        from src.rag.ingest import load_chroma_store
-        from src.rag.retrieve import load_fault_section_map
-        _rag_cache = {
-            "store": load_chroma_store(store_dir),
-            "fault_map": load_fault_section_map(map_path),
-        }
+    with _rag_lock:
+        if _rag_cache is None:
+            from src.rag.ingest import load_chroma_store
+            from src.rag.retrieve import load_fault_section_map
+            _rag_cache = {
+                "store": load_chroma_store(store_dir),
+                "fault_map": load_fault_section_map(map_path),
+            }
     return _rag_cache
 
 
@@ -179,8 +185,9 @@ def run_diagnosis(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
         if "store" in artifacts and "fault_map" in artifacts:
             _rag_cache = {"store": artifacts["store"], "fault_map": artifacts["fault_map"]}
 
-    if _supervisor_graph is None:
-        _supervisor_graph = build_supervisor_graph()
+    with _graph_lock:
+        if _supervisor_graph is None:
+            _supervisor_graph = build_supervisor_graph()
 
     langsmith_project = os.environ.get("LANGCHAIN_PROJECT", "diesel-pdm")
     config = {"run_name": "diesel-pdm-diagnosis", "tags": ["diagnosis", "langgraph"]}

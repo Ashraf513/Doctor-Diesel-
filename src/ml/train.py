@@ -42,10 +42,20 @@ def compute_sample_weights(y_train: np.ndarray) -> np.ndarray:
     return weight_per_class[y_train]
 
 
-def train_xgb_classifier(X_train: np.ndarray, y_train: np.ndarray) -> xgb.XGBClassifier:
-    """XGBoost multi-class classifier with balanced sample weights."""
+def train_xgb_classifier(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    X_val: np.ndarray | None = None,
+    y_val: np.ndarray | None = None,
+) -> xgb.XGBClassifier:
+    """XGBoost multi-class classifier with balanced sample weights.
+
+    Pass X_val/y_val to enable early stopping (stops after 20 rounds without
+    improvement on val mlogloss). Without val data the full n_estimators runs.
+    """
     sample_weights = compute_sample_weights(y_train)
     n_classes = len(np.unique(y_train))
+    use_early_stopping = X_val is not None and y_val is not None
     clf = xgb.XGBClassifier(
         n_estimators=400,
         max_depth=6,
@@ -57,14 +67,29 @@ def train_xgb_classifier(X_train: np.ndarray, y_train: np.ndarray) -> xgb.XGBCla
         n_jobs=-1,
         random_state=42,
         eval_metric="mlogloss",
+        early_stopping_rounds=20 if use_early_stopping else None,
         verbosity=0,
     )
-    clf.fit(X_train, y_train, sample_weight=sample_weights)
+    fit_kwargs: dict = {"sample_weight": sample_weights}
+    if use_early_stopping:
+        fit_kwargs["eval_set"] = [(X_val, y_val)]
+        fit_kwargs["verbose"] = False
+    clf.fit(X_train, y_train, **fit_kwargs)
     return clf
 
 
-def train_xgb_regressor(X_train: np.ndarray, y_train: np.ndarray) -> xgb.XGBRegressor:
-    """XGBoost regressor for severity prediction."""
+def train_xgb_regressor(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    X_val: np.ndarray | None = None,
+    y_val: np.ndarray | None = None,
+) -> xgb.XGBRegressor:
+    """XGBoost regressor for severity prediction.
+
+    Pass X_val/y_val to enable early stopping (stops after 20 rounds without
+    improvement on val rmse). Without val data the full n_estimators runs.
+    """
+    use_early_stopping = X_val is not None and y_val is not None
     reg = xgb.XGBRegressor(
         n_estimators=400,
         max_depth=6,
@@ -73,9 +98,14 @@ def train_xgb_regressor(X_train: np.ndarray, y_train: np.ndarray) -> xgb.XGBRegr
         colsample_bytree=0.8,
         n_jobs=-1,
         random_state=42,
+        early_stopping_rounds=20 if use_early_stopping else None,
         verbosity=0,
     )
-    reg.fit(X_train, y_train)
+    fit_kwargs: dict = {}
+    if use_early_stopping:
+        fit_kwargs["eval_set"] = [(X_val, y_val)]
+        fit_kwargs["verbose"] = False
+    reg.fit(X_train, y_train, **fit_kwargs)
     return reg
 
 

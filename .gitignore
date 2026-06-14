@@ -28,6 +28,11 @@ venv/
 # Eval output
 reports/
 
+# Runtime data & logs (do not commit — may contain user data / credentials)
+data/*.jsonl
+data/users.db
+*.log
+
 # OS
 .DS_Store
 Thumbs.db

@@ -7,7 +7,16 @@ import pytest
 
 from src.rag.generate import build_repair_prompt
 from src.rag.ingest import chunk_by_troubleshooting_entry
-from src.rag.retrieve import load_fault_section_map, retrieve, retrieve_for_fault, sections_for_fault
+from src.rag.retrieve import (
+    build_bm25_index,
+    load_fault_section_map,
+    reciprocal_rank_fusion,
+    retrieve,
+    retrieve_bm25,
+    retrieve_for_fault,
+    retrieve_hybrid,
+    sections_for_fault,
+)
 
 
 def make_temp_fault_map(tmp_dir: str) -> str:
@@ -125,6 +134,54 @@ def test_generate_repair_summary_raises_on_empty_chunks():
         generate_repair_summary("Fuel", 20.0, [])
 
 
+# ── Multi-provider fallback ───────────────────────────────────────────────────
+
+_CHUNKS = [{"section_title": "Low Power", "text": "Check fuel filter."}]
+
+
+def test_generate_uses_anthropic_first():
+    mock_response = MagicMock()
+    mock_response.content = [MagicMock(text="From Claude [Low Power]")]
+    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "OPENAI_API_KEY": "b"}):
+        with patch("anthropic.Anthropic") as mock_cls, \
+             patch("src.rag.generate._generate_with_openai") as mock_openai:
+            mock_cls.return_value.messages.create.return_value = mock_response
+            from src.rag.generate import generate_repair_summary
+            result = generate_repair_summary("Fuel", 20.0, _CHUNKS)
+    assert result["provider"] == "anthropic"
+    assert "From Claude" in result["repair_summary"]
+    mock_openai.assert_not_called()
+
+
+def test_generate_falls_back_to_openai_when_anthropic_fails():
+    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "OPENAI_API_KEY": "b"}):
+        with patch("src.rag.generate._generate_with_anthropic", side_effect=RuntimeError("anthropic down")), \
+             patch("src.rag.generate._generate_with_openai", return_value="From OpenAI [Low Power]"):
+            from src.rag.generate import generate_repair_summary
+            result = generate_repair_summary("Fuel", 20.0, _CHUNKS)
+    assert result["provider"] == "openai"
+    assert "From OpenAI" in result["repair_summary"]
+
+
+def test_generate_raises_when_all_providers_fail():
+    from src.rag.generate import generate_repair_summary
+    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "OPENAI_API_KEY": "b"}):
+        with patch("src.rag.generate._generate_with_anthropic", side_effect=RuntimeError("a down")), \
+             patch("src.rag.generate._generate_with_openai", side_effect=RuntimeError("o down")):
+            with pytest.raises(RuntimeError, match="All LLM providers failed"):
+                generate_repair_summary("Fuel", 20.0, _CHUNKS)
+
+
+def test_generate_answer_falls_back_to_openai():
+    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "OPENAI_API_KEY": "b"}):
+        with patch("src.rag.generate._generate_with_anthropic", side_effect=RuntimeError("down")), \
+             patch("src.rag.generate._generate_with_openai", return_value="OpenAI answer"):
+            from src.rag.generate import generate_answer
+            result = generate_answer("How do I check compression?", _CHUNKS)
+    assert result["provider"] == "openai"
+    assert result["answer"] == "OpenAI answer"
+
+
 def test_retrieve_for_fault_normal_returns_empty():
     """Normal fault must not trigger any retrieval."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -183,3 +240,142 @@ def test_chunk_source_label():
     chunks = chunk_by_troubleshooting_entry([_SYNTHETIC_MANUAL])
     for c in chunks:
         assert "Perkins" in c["source"]
+
+
+# ── Hybrid retrieval tests ────────────────────────────────────────────────────
+
+_SAMPLE_CHUNKS = [
+    {"text": "Check fuel injectors for blockage and clean them thoroughly.", "section_title": "Fuel Injector Check", "source": "Perkins Manual", "score": 0.9},
+    {"text": "Inspect air filter and intake manifold for restrictions.", "section_title": "Intake Inspection", "source": "Perkins Manual", "score": 0.7},
+    {"text": "Measure compression pressure in each cylinder using gauge.", "section_title": "Compression Test", "source": "Perkins Manual", "score": 0.5},
+    {"text": "Low power may indicate worn piston rings or cylinder damage.", "section_title": "Low Power Diagnosis", "source": "Perkins Manual", "score": 0.4},
+    {"text": "Engine knock can be caused by incorrect fuel or timing issues.", "section_title": "Engine Knock", "source": "Perkins Manual", "score": 0.3},
+]
+
+
+def test_build_bm25_index_returns_index():
+    index = build_bm25_index(_SAMPLE_CHUNKS)
+    assert index is not None
+    # BM25Okapi has get_scores method
+    scores = index.get_scores(["fuel", "injector"])
+    assert len(scores) == len(_SAMPLE_CHUNKS)
+
+
+def test_retrieve_bm25_returns_top_k():
+    index = build_bm25_index(_SAMPLE_CHUNKS)
+    results = retrieve_bm25("fuel injection problem", _SAMPLE_CHUNKS, index, k=3)
+    assert len(results) == 3
+    # Fuel injector chunk should rank highly for this query
+    titles = [r["section_title"] for r in results]
+    assert "Fuel Injector Check" in titles
+
+
+def test_retrieve_bm25_scores_are_normalized():
+    index = build_bm25_index(_SAMPLE_CHUNKS)
+    results = retrieve_bm25("compression cylinder pressure", _SAMPLE_CHUNKS, index, k=5)
+    for r in results:
+        assert 0.0 <= r["score"] <= 1.0
+
+
+def test_reciprocal_rank_fusion_merges_lists():
+    list_a = [
+        {"section_title": "A", "text": "a", "score": 0.9},
+        {"section_title": "B", "text": "b", "score": 0.7},
+    ]
+    list_b = [
+        {"section_title": "B", "text": "b", "score": 0.8},
+        {"section_title": "C", "text": "c", "score": 0.6},
+    ]
+    merged = reciprocal_rank_fusion([list_a, list_b])
+    # "B" appears in both lists — should be ranked highest
+    assert merged[0]["section_title"] == "B"
+    titles = [r["section_title"] for r in merged]
+    assert "A" in titles
+    assert "C" in titles
+
+
+def test_rrf_scores_are_positive():
+    list_a = [{"section_title": "X", "text": "x", "score": 1.0}]
+    merged = reciprocal_rank_fusion([list_a])
+    assert merged[0]["score"] > 0
+
+
+def test_retrieve_hybrid_returns_k_results():
+    mock_store = MagicMock()
+    mock_store.query.return_value = {
+        "documents": [[c["text"] for c in _SAMPLE_CHUNKS]],
+        "metadatas": [[{"section_title": c["section_title"], "source": c["source"]} for c in _SAMPLE_CHUNKS]],
+        "distances": [[0.1, 0.3, 0.5, 0.7, 0.9]],
+    }
+    index = build_bm25_index(_SAMPLE_CHUNKS)
+    results = retrieve_hybrid("fuel low power", mock_store, index, _SAMPLE_CHUNKS, k=3)
+    assert len(results) == 3
+    for r in results:
+        assert "section_title" in r
+        assert "score" in r
+
+
+# ── Cohere reranking ──────────────────────────────────────────────────────────
+
+import sys
+
+_RERANK_CHUNKS = [
+    {"text": "a", "section_title": "A"},
+    {"text": "b", "section_title": "B"},
+    {"text": "c", "section_title": "C"},
+]
+
+
+def test_rerank_disabled_returns_unchanged():
+    from src.rag.retrieve import rerank_chunks
+    with patch.dict(os.environ, {"RERANK_ENABLED": "false"}):
+        out = rerank_chunks("query", _RERANK_CHUNKS, top_n=2)
+    assert out == _RERANK_CHUNKS  # untouched when disabled
+
+
+def test_rerank_no_api_key_returns_unchanged():
+    from src.rag.retrieve import rerank_chunks
+    with patch.dict(os.environ, {"RERANK_ENABLED": "true"}):
+        os.environ.pop("COHERE_API_KEY", None)
+        out = rerank_chunks("query", _RERANK_CHUNKS)
+    assert out == _RERANK_CHUNKS
+
+
+def test_rerank_reorders_chunks_with_mock_cohere():
+    mock_cohere = MagicMock()
+    mock_cohere.Client.return_value.rerank.return_value = MagicMock(
+        results=[MagicMock(index=2, relevance_score=0.9), MagicMock(index=0, relevance_score=0.4)]
+    )
+    with patch.dict(sys.modules, {"cohere": mock_cohere}), \
+         patch.dict(os.environ, {"RERANK_ENABLED": "true", "COHERE_API_KEY": "x"}):
+        from src.rag.retrieve import rerank_chunks
+        out = rerank_chunks("query", _RERANK_CHUNKS, top_n=2)
+    assert len(out) == 2
+    assert out[0]["section_title"] == "C"  # cohere put index 2 first
+    assert out[1]["section_title"] == "A"
+    assert out[0]["rerank_score"] == 0.9
+
+
+def test_rerank_api_failure_returns_original_order():
+    mock_cohere = MagicMock()
+    mock_cohere.Client.return_value.rerank.side_effect = RuntimeError("cohere down")
+    with patch.dict(sys.modules, {"cohere": mock_cohere}), \
+         patch.dict(os.environ, {"RERANK_ENABLED": "true", "COHERE_API_KEY": "x"}):
+        from src.rag.retrieve import rerank_chunks
+        out = rerank_chunks("query", _RERANK_CHUNKS, top_n=2)
+    assert out == _RERANK_CHUNKS  # fail-soft
+
+
+def test_retrieve_for_fault_applies_rerank_when_enabled():
+    fault_map = {"Fuel": ["Low Power"]}
+    mock_store = MagicMock()
+    mock_store.query.return_value = {
+        "documents": [["d1", "d2", "d3"]],
+        "metadatas": [[{"section_title": "S1"}, {"section_title": "S2"}, {"section_title": "S3"}]],
+        "distances": [[0.1, 0.2, 0.3]],
+    }
+    with patch.dict(os.environ, {"RERANK_ENABLED": "true", "COHERE_API_KEY": "x"}), \
+         patch("src.rag.retrieve.rerank_chunks", return_value=[{"section_title": "S3"}]) as mock_rerank:
+        out = retrieve_for_fault("Fuel", fault_map, mock_store, k=1)
+    mock_rerank.assert_called_once()
+    assert out[0]["section_title"] == "S3"

@@ -9,6 +9,13 @@ services:
       - ./data/processed:/app/data/processed:ro
       - ./src/ml/models:/app/src/ml/models:ro
       - ./rag_store:/app/rag_store:ro
+      # Separate mutable files from read-only data to limit blast radius
+      - ./data/users.db:/app/data/users.db
+      - ./data/audit.jsonl:/app/data/audit.jsonl
+      - ./data/feedback.jsonl:/app/data/feedback.jsonl
+      - ./data/uncertain_queue.jsonl:/app/data/uncertain_queue.jsonl
+      - ./data/fault_section_map.json:/app/data/fault_section_map.json:ro
+      - ./src/api/static:/app/src/api/static:ro
     healthcheck:
       # /health is the liveness probe (process up). /health/ready would cause
       # Docker to restart-loop if ML artifacts fail to load on startup.
@@ -18,3 +25,31 @@ services:
       timeout: 10s
       retries: 3
       start_period: 15s
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    restart: unless-stopped
+    depends_on:
+      - api
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-changeme-set-in-env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+volumes:
+  grafana_data:

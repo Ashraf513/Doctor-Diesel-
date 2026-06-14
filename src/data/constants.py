@@ -21,3 +21,15 @@ FAULT_LABEL_MAP: dict[str, str] = {
     "2": "Compression",
     "3": "Fuel",
 }
+
+# Human-readable feature names for the 84 raw columns (order matches DATA_CONTRACT.md).
+# Groups: 6 pressure stats (Mp), 24 harmonic constant amplitudes (F_k),
+#         24 harmonic amplitudes (A_k), 24 harmonic phases (P_k), plus 4 metadata cols.
+# The first 84 match the raw CSV column order; the pipeline drops the 24 zero-variance
+# F_k columns, leaving 60 informative features at inference time.
+FEATURE_NAMES: list[str] = (
+    [f"Mp_{i}" for i in range(1, 7)]          # 6 pressure mean/std stats
+    + [f"F_k{i}" for i in range(1, 25)]       # 24 constant harmonic amplitudes (dropped by pipeline)
+    + [f"A_k{i}" for i in range(1, 25)]       # 24 harmonic amplitudes
+    + [f"P_k{i}" for i in range(1, 25)]       # 24 harmonic phases
+)

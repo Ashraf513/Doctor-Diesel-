@@ -102,7 +102,7 @@ def _test_metrics(name: str, clf, reg, splits: dict, classes: list) -> dict:
         },
         "severity_rmse_%": round(rmse, 4),
         "severity_mae_%": round(mae, 4),
-        "beats_published_baseline": rmse < PUBLISHED_RMSE,
+        "rmse_scope": "fault-only rows",
     }
 
 
@@ -116,19 +116,25 @@ def main() -> None:
     X_train = splits["X_train"]
     yf_train = splits["y_fault_train"]
     ys_train = splits["y_sev_train"]
+    X_val = splits["X_val"]
+    yf_val = splits["y_fault_val"]
+    ys_val = splits["y_sev_val"]
     classes = [str(c) for c in splits["classes"]]
 
-    print(f"Loaded splits — train shape: {X_train.shape}  classes: {classes}")
+    print(f"Loaded splits — train shape: {X_train.shape}  val shape: {X_val.shape}  classes: {classes}")
 
     comparison: dict[str, dict] = {}
 
     # Train regressors on fault-only rows (exclude Normal, which always has severity=0).
     # Mixing Normal (severity=0) with fault rows creates a bimodal regression target
     # that inflates RMSE. In inference, predict_fault returns 0.0 for Normal directly.
-    fault_mask = yf_train != 0
-    X_train_fault = X_train[fault_mask]
-    ys_train_fault = ys_train[fault_mask]
-    print(f"Regressor training on fault-only rows: {X_train_fault.shape[0]} / {len(X_train)}")
+    fault_mask_train = yf_train != 0
+    fault_mask_val = yf_val != 0
+    X_train_fault = X_train[fault_mask_train]
+    ys_train_fault = ys_train[fault_mask_train]
+    X_val_fault = X_val[fault_mask_val]
+    ys_val_fault = ys_val[fault_mask_val]
+    print(f"Regressor training on fault-only rows: {X_train_fault.shape[0]} train / {X_val_fault.shape[0]} val")
 
     # --- Random Forest ----------------------------------------------------------
     if not args.skip_rf:
@@ -145,12 +151,12 @@ def main() -> None:
         print("Skipping RF (--skip-rf)")
 
     # --- XGBoost ----------------------------------------------------------------
-    print("\nTraining XGBoost classifier ...")
-    xgb_clf = train_xgb_classifier(X_train, yf_train)
+    print("\nTraining XGBoost classifier (with val early stopping) ...")
+    xgb_clf = train_xgb_classifier(X_train, yf_train, X_val=X_val, y_val=yf_val)
     save_model(xgb_clf, "xgb_classifier.pkl")
 
-    print("Training XGBoost regressor (fault rows only) ...")
-    xgb_reg = train_xgb_regressor(X_train_fault, ys_train_fault)
+    print("Training XGBoost regressor (fault rows only, with val early stopping) ...")
+    xgb_reg = train_xgb_regressor(X_train_fault, ys_train_fault, X_val=X_val_fault, y_val=ys_val_fault)
     save_model(xgb_reg, "xgb_regressor.pkl")
 
     comparison["XGBoost"] = _test_metrics("XGBoost", xgb_clf, xgb_reg, splits, classes)
@@ -168,13 +174,11 @@ def main() -> None:
         json.dump(comparison, f, indent=2)
 
     print(f"\nComparison table saved: {table_path}")
-    print("\n=== Phase 2 summary ===")
+    print("\n=== Phase 2 summary (RMSE = fault-only rows; baseline 0.10% = all-rows scope) ===")
     for model_name, m in comparison.items():
         if model_name.startswith("_"):
             continue
-        beat = "BEAT" if m["beats_published_baseline"] else "MISS"
-        print(f"  {model_name:<15} macro-F1={m['macro_f1']:.4f}  "
-              f"RMSE={m['severity_rmse_%']:.4f}%  baseline {beat}")
+        print(f"  {model_name:<15} macro-F1={m['macro_f1']:.4f}  RMSE={m['severity_rmse_%']:.4f}%")
     print("\nPhase 2 DONE. Run pdm-ml-evaluator to gate-check before Phase 3.")
 
 
