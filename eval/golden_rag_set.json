@@ -1,0 +1,190 @@
+{
+  "_meta": {
+    "description": "Hand-curated golden retrieval set for RAG evaluation. 30 natural-language queries an operator/engineer might ask, each labelled with the relevant Perkins-manual section title(s) that constitute correct retrieval. Ground truth uses exact or substring-canonical section titles present in the Chroma store (collection 'perkins_manual'). Matching is normalised + bidirectional-substring (see eval/run.py:_section_matches_gt), so a shortened canonical title still matches the full stored title.",
+    "n_cases": 30,
+    "source_manual": "Perkins 1104E/1106E Troubleshooting Manual",
+    "metrics": ["hit@1", "hit@3", "MRR", "nDCG@5"]
+  },
+  "cases": [
+    {
+      "id": "start-01",
+      "category": "starting",
+      "query": "the engine turns over but will not start",
+      "relevant_sections": ["Engine Cranks but Will Not Start"]
+    },
+    {
+      "id": "start-02",
+      "category": "starting",
+      "query": "engine cranks but won't fire up",
+      "relevant_sections": ["Engine Cranks but Will Not Start"]
+    },
+    {
+      "id": "start-03",
+      "category": "starting",
+      "query": "the starter motor turns but the engine will not crank",
+      "relevant_sections": ["Engine Will Not Crank"]
+    },
+    {
+      "id": "misfire-01",
+      "category": "combustion",
+      "query": "engine misfires and runs rough at idle",
+      "relevant_sections": ["Engine Misfires, Runs Rough"]
+    },
+    {
+      "id": "misfire-02",
+      "category": "combustion",
+      "query": "rough running and shaking under load",
+      "relevant_sections": ["Engine Misfires, Runs Rough", "Engine Vibration"]
+    },
+    {
+      "id": "knock-01",
+      "category": "noise",
+      "query": "loud knocking noise coming from the engine",
+      "relevant_sections": ["Mechanical Noise (Knock) in Engine"]
+    },
+    {
+      "id": "knock-02",
+      "category": "noise",
+      "query": "tapping or knocking noise from a single cylinder",
+      "relevant_sections": ["Noise Coming from Cylinder"]
+    },
+    {
+      "id": "power-01",
+      "category": "power",
+      "query": "engine has low power and poor response to throttle",
+      "relevant_sections": ["Low Power/Poor or No Response to Throttle"]
+    },
+    {
+      "id": "power-02",
+      "category": "power",
+      "query": "no power when I press the accelerator pedal",
+      "relevant_sections": ["Low Power/Poor or No Response to Throttle"]
+    },
+    {
+      "id": "power-03",
+      "category": "power",
+      "query": "power keeps cutting out intermittently while running",
+      "relevant_sections": ["Intermittent Low Power or Power Cutout"]
+    },
+    {
+      "id": "accel-01",
+      "category": "power",
+      "query": "poor acceleration when pulling away",
+      "relevant_sections": ["Poor Acceleration or Response"]
+    },
+    {
+      "id": "stall-01",
+      "category": "running",
+      "query": "engine stalls when idling at low rpm",
+      "relevant_sections": ["Engine Stalls at Low RPM"]
+    },
+    {
+      "id": "rpm-01",
+      "category": "running",
+      "query": "engine cannot reach maximum rpm under full throttle",
+      "relevant_sections": ["Can Not Reach Top Engine RPM"]
+    },
+    {
+      "id": "shutdown-01",
+      "category": "running",
+      "query": "engine shuts down randomly while operating",
+      "relevant_sections": ["Intermittent Engine Shutdown"]
+    },
+    {
+      "id": "smoke-white",
+      "category": "exhaust",
+      "query": "white smoke pouring from the exhaust",
+      "relevant_sections": ["Excessive White Smoke"]
+    },
+    {
+      "id": "smoke-black",
+      "category": "exhaust",
+      "query": "thick black smoke from the exhaust under load",
+      "relevant_sections": ["Excessive Black Smoke"]
+    },
+    {
+      "id": "intake-temp",
+      "category": "intake",
+      "query": "intake air temperature is running too high",
+      "relevant_sections": ["Intake Air Temperature Is Too High"]
+    },
+    {
+      "id": "coolant-temp",
+      "category": "cooling",
+      "query": "engine overheating with coolant temperature too high",
+      "relevant_sections": ["Coolant Temperature Is Too High"]
+    },
+    {
+      "id": "oil-press-low",
+      "category": "lubrication",
+      "query": "low oil pressure warning on the gauge",
+      "relevant_sections": ["Low Engine Oil Pressure"]
+    },
+    {
+      "id": "oil-consume",
+      "category": "lubrication",
+      "query": "engine is burning or using too much oil",
+      "relevant_sections": ["Excessive Engine Oil Consumption"]
+    },
+    {
+      "id": "coolant-in-oil",
+      "category": "cooling",
+      "query": "coolant is getting into the engine oil",
+      "relevant_sections": ["Coolant in Engine Oil", "Engine Oil in Cooling System"]
+    },
+    {
+      "id": "vibration",
+      "category": "noise",
+      "query": "excessive engine vibration during operation",
+      "relevant_sections": ["Engine Vibration"]
+    },
+    {
+      "id": "overspeed",
+      "category": "running",
+      "query": "engine overspeed shutdown event",
+      "relevant_sections": ["E190 Engine Overspeed"]
+    },
+    {
+      "id": "no-stop",
+      "category": "running",
+      "query": "engine will not shut down and keeps running",
+      "relevant_sections": ["E442 Engine Failed to Stop", "E883 Engine Failed To Stop When Fuel Solenoid Disengaged"]
+    },
+    {
+      "id": "valve-lash",
+      "category": "mechanical",
+      "query": "excessive valve lash or valve clearance",
+      "relevant_sections": ["Excessive Valve Lash"]
+    },
+    {
+      "id": "fip-mech",
+      "category": "fault-code",
+      "query": "fuel injection pump mechanical fault diagnostic code",
+      "relevant_sections": ["CID 1684 FMI 07 Fuel Injection Pump, Mechanical Fault"]
+    },
+    {
+      "id": "fip-soft",
+      "category": "fault-code",
+      "query": "fuel injection pump software failure code",
+      "relevant_sections": ["CID 1684 FMI 02 Fuel Injection Pump, Software Failure"]
+    },
+    {
+      "id": "throttle-sensor",
+      "category": "fault-code",
+      "query": "throttle position sensor open circuit fault",
+      "relevant_sections": ["CID 0091 FMI 03 Throttle Demand Sensor Open Circuit", "Digital Throttle Position Sensor Circuit"]
+    },
+    {
+      "id": "coolant-sensor",
+      "category": "fault-code",
+      "query": "engine coolant temperature sensor shorted low",
+      "relevant_sections": ["CID 0110 FMI 04 Engine Coolant Temperature Sensor Shorted Low"]
+    },
+    {
+      "id": "oilpress-shutdown",
+      "category": "fault-code",
+      "query": "low engine oil pressure shutdown event code",
+      "relevant_sections": ["E040 Low Engine Oil Pressure Shutdown", "E100 Low Engine Oil Pressure"]
+    }
+  ]
+}

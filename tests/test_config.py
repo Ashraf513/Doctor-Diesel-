@@ -5,13 +5,13 @@ from src.api.config import Settings, get_settings
 def test_defaults(monkeypatch):
     for var in ["CONFIDENCE_THRESHOLD", "RATE_LIMIT_ENABLED", "REFRESH_EXPIRE_DAYS",
                 "EMAIL_ALERTS_ENABLED", "RERANK_ENABLED", "REDACTION_ENABLED",
-                "GUARDRAILS_STRICT"]:
+                "GUARDRAILS_STRICT", "JWT_EXPIRE_HOURS"]:
         monkeypatch.delenv(var, raising=False)
     s = Settings()
     assert s.confidence_threshold == 0.7
     assert s.rate_limit_enabled is True
     assert s.refresh_expire_days == 7
-    assert s.jwt_expire_hours == 8
+    assert s.jwt_expire_hours == 1
     assert s.email_alerts_enabled is False
     assert s.rerank_enabled is False
     assert s.guardrails_strict is False

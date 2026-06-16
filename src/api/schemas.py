@@ -34,14 +34,21 @@ class UserInfo(BaseModel):
 
 
 class UserRegister(BaseModel):
+    """Self-registration payload.
+
+    Note: there is deliberately NO `role` field. Self-registration always creates
+    the lowest-privilege `operator` account; a client cannot choose its own role
+    (that would be a privilege-escalation path). Elevation to engineer/manager is
+    only possible via the authenticated, manager-only POST /admin/users endpoint.
+    Any `role` sent by a client is ignored.
+    """
     username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
-    password: str = Field(min_length=6)
-    role: Literal["operator", "engineer", "manager"] = "operator"
+    password: str = Field(min_length=12)
 
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
-    password: str = Field(min_length=6)
+    password: str = Field(min_length=12)
     role: Literal["operator", "engineer", "manager"]
 
 
@@ -85,6 +92,18 @@ class RetrievedChunk(BaseModel):
     source: str = Field(description="Document the chunk was retrieved from")
 
 
+class FigureRef(BaseModel):
+    """A manual illustration matched to an answer (grounded in the same section)."""
+    graphic_id: str = Field(description="Perkins graphic id, e.g. g00908788")
+    caption: str = Field(default="", description="Figure caption text from the manual")
+    section_title: str = Field(description="Troubleshooting section the figure belongs to")
+    image_url: str = Field(description="Served path, e.g. /static/figures/g00908788.jpg")
+    page: Optional[int] = Field(default=None, description="1-based manual page number")
+    score: Optional[float] = Field(
+        default=None, description="Caption-match similarity (None for section-linked figures)"
+    )
+
+
 class DiagnosisResult(FaultPrediction):
     urgency: str
     repair_summary: str
@@ -92,6 +111,10 @@ class DiagnosisResult(FaultPrediction):
     retrieved_chunks: list[RetrievedChunk] = Field(
         default_factory=list,
         description="Top-3 manual sections that grounded the repair summary",
+    )
+    figures: list[FigureRef] = Field(
+        default_factory=list,
+        description="Manual diagrams matched to this diagnosis (empty when none is confident)",
     )
 
 
@@ -111,6 +134,10 @@ class AskResponse(BaseModel):
     sources: list[str] = Field(
         default_factory=list,
         description="Manual section titles that grounded the answer (empty for general guidance)",
+    )
+    figures: list[FigureRef] = Field(
+        default_factory=list,
+        description="Manual diagrams matched to the question (empty when none is confident)",
     )
 
 

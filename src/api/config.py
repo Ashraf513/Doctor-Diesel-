@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     # ── Auth / JWT ────────────────────────────────────────────────────────────
     jwt_secret_key: str | None = None
     jwt_algorithm: str = "HS256"
-    jwt_expire_hours: int = 8
+    # Short-lived access token (audit L-1); long sessions use the refresh flow.
+    jwt_expire_hours: int = 1
     refresh_expire_days: int = 7
 
     # ── LLM providers ─────────────────────────────────────────────────────────
@@ -42,6 +43,11 @@ class Settings(BaseSettings):
     cohere_api_key: str | None = None
     cohere_rerank_model: str = "rerank-english-v3.0"
     guardrails_strict: bool = False
+
+    # ── Manual figures (diagrams attached to answers) ─────────────────────────
+    # Naturally inert until the figure store is built (python -m src.rag.figures);
+    # set FIGURES_ENABLED=false to force-disable even when the store exists.
+    figures_enabled: bool = True
 
     # ── ML ────────────────────────────────────────────────────────────────────
     confidence_threshold: float = 0.7

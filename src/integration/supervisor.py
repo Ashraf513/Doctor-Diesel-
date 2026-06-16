@@ -18,7 +18,7 @@ from src.data.constants import REPO_ROOT
 # LangSmith tracing — no-op if env vars are absent
 try:
     from dotenv import load_dotenv
-    load_dotenv(override=True)
+    load_dotenv(override=False)  # real env wins over .env (audit M-4)
 except ImportError:
     pass
 

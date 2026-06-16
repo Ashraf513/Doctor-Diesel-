@@ -758,6 +758,23 @@
     .source-excerpt { color: var(--text-dim); line-height: 1.5; }
     .error-text { color: var(--red); font-size: 12px; }
 
+    /* Manual diagrams matched to an answer */
+    .figure-strip {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
+    }
+    .figure-card {
+      flex: 1 1 200px; max-width: 280px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px; font-size: 10px;
+    }
+    .figure-card img {
+      width: 100%; height: auto; border-radius: 5px; display: block;
+      background: #fff; cursor: zoom-in;
+    }
+    .figure-caption { color: var(--text); line-height: 1.4; margin-top: 5px; }
+    .figure-prov { color: var(--text-dim); margin-top: 3px; font-size: 9px; }
+    .figure-lead { font-size: 11px; color: var(--text-dim); margin: 8px 0 2px; }
+
     /* Sensor values grid */
     .sensor-grid {
       display: grid;
@@ -987,23 +1004,15 @@
             </div>
             <div class="form-group">
               <label for="reg-password">Password</label>
-              <input type="password" id="reg-password" placeholder="At least 6 characters" autocomplete="new-password" />
+              <input type="password" id="reg-password" placeholder="At least 12 characters" autocomplete="new-password" />
             </div>
             <div class="form-group">
               <label for="reg-confirm">Confirm Password</label>
               <input type="password" id="reg-confirm" placeholder="Repeat your password" autocomplete="new-password" />
             </div>
-            <div class="form-group">
-              <label for="reg-role">Role</label>
-              <select id="reg-role">
-                <option value="operator" selected>Operator</option>
-                <option value="engineer">Engineer</option>
-                <option value="manager">Manager</option>
-              </select>
-            </div>
             <div id="reg-error"></div>
             <button class="btn-login" id="reg-btn" onclick="doRegister()">Create Account</button>
-            <div class="login-hint">Choose the role that matches your responsibilities.</div>
+            <div class="login-hint">New accounts are created as Operator. Contact a manager for elevated access.</div>
           </div>
 
         </div>
@@ -1154,7 +1163,6 @@ async function doRegister() {
   const username = document.getElementById('reg-username').value.trim();
   const password = document.getElementById('reg-password').value;
   const confirm  = document.getElementById('reg-confirm').value;
-  const role     = document.getElementById('reg-role').value;
   const errEl    = document.getElementById('reg-error');
   const btn      = document.getElementById('reg-btn');
 
@@ -1163,16 +1171,12 @@ async function doRegister() {
     errEl.textContent = 'Please fill in all fields.';
     return;
   }
-  if (!['operator', 'engineer', 'manager'].includes(role)) {
-    errEl.textContent = 'Please select a valid role.';
-    return;
-  }
   if (!/^[a-zA-Z0-9_]{3,32}$/.test(username)) {
     errEl.textContent = 'Username must be 3–32 characters (letters, digits, underscore).';
     return;
   }
-  if (password.length < 6) {
-    errEl.textContent = 'Password must be at least 6 characters.';
+  if (password.length < 12) {
+    errEl.textContent = 'Password must be at least 12 characters.';
     return;
   }
   if (password !== confirm) {
@@ -1187,7 +1191,7 @@ async function doRegister() {
     const resp = await fetch('/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password, role }),
+      body: JSON.stringify({ username, password }),
     });
     const data = await resp.json();
     if (!resp.ok) {
@@ -1283,6 +1287,9 @@ async function askAssistant(text, lower) {
   addMsg('bot', result.answer);
   if (result.sources && result.sources.length) {
     addMsg('bot', `📖 Sources: ${result.sources.join(', ')}`);
+  }
+  if (result.figures && result.figures.length) {
+    addMsg('bot', renderFigures(result.figures), true);
   }
   showReadyActions();
 }
@@ -1672,6 +1679,10 @@ function renderResult(r, features) {
     html += `<div style="color:var(--green);font-size:12px;">✅ Engine operating within normal parameters — no repair action required.</div>`;
   }
 
+  if (r.figures && r.figures.length) {
+    html += renderFigures(r.figures);
+  }
+
   const chunks  = r.retrieved_chunks || [];
   const sources = r.sources || [];
   if (chunks.length > 0) {
@@ -1758,6 +1769,26 @@ function escHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// Render manual diagrams matched to an answer/diagnosis as a thumbnail strip.
+// Images open full-size in a new tab on click. Returns '' when no figures.
+function renderFigures(figures) {
+  if (!figures || !figures.length) return '';
+  let h = `<div class="figure-lead">📐 Manual diagram${figures.length > 1 ? 's' : ''}</div>`;
+  h += `<div class="figure-strip">`;
+  for (const f of figures) {
+    const url = escHtml(f.image_url || '');
+    const cap = escHtml(f.caption || f.section_title || 'Illustration');
+    const prov = escHtml(f.section_title || '');
+    h += `<div class="figure-card">
+      <a href="${url}" target="_blank" rel="noopener"><img src="${url}" loading="lazy" alt="${cap}"/></a>
+      <div class="figure-caption">${cap}</div>
+      ${prov ? `<div class="figure-prov">Perkins manual · ${prov}</div>` : ''}
+    </div>`;
+  }
+  h += `</div>`;
+  return h;
 }
 </script>
 </body>

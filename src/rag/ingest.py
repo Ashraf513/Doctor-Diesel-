@@ -65,6 +65,57 @@ def clean_pdf_text(raw_pages: list[str]) -> list[str]:
     return cleaned
 
 
+def _extract_title_after_smcs(lines: list[str], i: int) -> tuple[str, int]:
+    """Given that lines[i-1] was an SMCS code, gather the entry title.
+
+    Returns (title, next_index). Shared by the chunker and the page→section
+    mapping so figure section_titles stay identical to RAG chunk titles.
+    """
+    title_parts: list[str] = []
+    while i < len(lines) and len(title_parts) < 4:
+        tl = lines[i].strip()
+        if not tl:
+            i += 1
+            if title_parts:
+                break
+            continue
+        if _SMCS_CODE_RE.match(tl):
+            break
+        if any(tl.startswith(p) for p in _BODY_STARTER_PREFIXES):
+            break
+        if tl and (tl[0].islower() or tl[0].isdigit() or tl.startswith(("•", "-", "�"))):
+            break
+        if tl.endswith(".") or tl.endswith(","):
+            break
+        title_parts.append(tl)
+        i += 1
+    return " ".join(title_parts).strip(), i
+
+
+def assign_sections_to_pages(clean_pages: list[str]) -> list[str]:
+    """Map each page to the troubleshooting section active on it.
+
+    Walks pages in order, carrying the current section title forward, and
+    updates it whenever an SMCS code + title is encountered (same boundary rule
+    as chunk_by_troubleshooting_entry). Returns one title per input page —
+    used to attach extracted figures to their parent section.
+    """
+    titles: list[str] = []
+    current = "(front matter)"
+    for page in clean_pages:
+        lines = page.split("\n")
+        i = 0
+        while i < len(lines):
+            if _SMCS_CODE_RE.match(lines[i].strip()):
+                title, i = _extract_title_after_smcs(lines, i + 1)
+                if title:
+                    current = title
+                continue
+            i += 1
+        titles.append(current)
+    return titles
+
+
 def chunk_by_troubleshooting_entry(clean_pages: list[str]) -> list[dict]:
     """
     Split manual text into one chunk per troubleshooting entry.
@@ -94,30 +145,7 @@ def chunk_by_troubleshooting_entry(clean_pages: list[str]) -> list[dict]:
 
         # ── Found SMCS code ─ start of a troubleshooting entry ──────────────
         i += 1
-
-        # Collect title: skip blank lines then gather 1-3 title lines until
-        # we reach body text markers or another SMCS code.
-        title_parts: list[str] = []
-        while i < len(lines) and len(title_parts) < 4:
-            tl = lines[i].strip()
-            if not tl:
-                i += 1
-                if title_parts:
-                    break
-                continue
-            if _SMCS_CODE_RE.match(tl):
-                break
-            if any(tl.startswith(p) for p in _BODY_STARTER_PREFIXES):
-                break
-            # Body text: starts with lowercase/digit/bullet, or ends with a period (sentence)
-            if tl and (tl[0].islower() or tl[0].isdigit() or tl.startswith(("•", "-", "�"))):
-                break
-            if tl.endswith(".") or tl.endswith(","):
-                break
-            title_parts.append(tl)
-            i += 1
-
-        title = " ".join(title_parts).strip()
+        title, i = _extract_title_after_smcs(lines, i)
         if not title:
             continue
 

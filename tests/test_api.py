@@ -61,6 +61,7 @@ def test_diagnose_returns_valid_schema(client):
     assert "urgency" in body
     assert "repair_summary" in body
     assert "sources" in body
+    assert "figures" in body  # diagram field always present (empty when none/disabled)
 
 
 def test_predict_rejects_wrong_feature_count(client):
@@ -173,7 +174,10 @@ def test_diagnose_returns_503_on_llm_config_error():
             r = c.post("/diagnose", json=_GOOD_PAYLOAD)
     api_main.app.dependency_overrides.clear()
     assert r.status_code == 503
-    assert "LLM configuration error" in r.json()["detail"]
+    # Detail is generic (audit M-1): internal exception text must not leak to clients.
+    detail = r.json()["detail"]
+    assert "not configured" in detail
+    assert "ANTHROPIC_API_KEY" not in detail
 
 
 def test_diagnose_returns_502_on_llm_service_error():
@@ -189,7 +193,10 @@ def test_diagnose_returns_502_on_llm_service_error():
             r = c.post("/diagnose", json=_GOOD_PAYLOAD)
     api_main.app.dependency_overrides.clear()
     assert r.status_code == 502
-    assert "LLM service error" in r.json()["detail"]
+    # Detail is generic (audit M-1): the raw "rate limit" text must not leak.
+    detail = r.json()["detail"]
+    assert "temporarily unavailable" in detail
+    assert "rate limit" not in detail
 
 
 # ── Batch predict tests ───────────────────────────────────────────────────────

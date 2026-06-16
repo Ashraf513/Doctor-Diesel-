@@ -268,6 +268,101 @@ def run_retrieval_evaluation() -> dict:
     }
 
 
+# ── Section 2b: Golden-set retrieval evaluation (30 curated queries) ─────────
+
+def run_golden_retrieval_evaluation() -> dict:
+    """
+    Query-level retrieval eval over the hand-curated golden set
+    (eval/golden_rag_set.json): 30 natural-language queries, each labelled with
+    the relevant manual section(s). Complements Section 2 (which evaluates the
+    3 fault-type router queries) with a broader, statistically meaningful sample.
+
+    Reports hit@1, hit@3, MRR, nDCG@5 averaged over all cases, plus a per-category
+    breakdown and the list of any missed (hit@3 == 0) cases for error analysis.
+    """
+    from src.data.constants import REPO_ROOT
+    from src.rag.ingest import load_chroma_store
+    from src.rag.retrieve import retrieve
+
+    store_dir = str(REPO_ROOT / "rag_store")
+    golden_path = Path(__file__).parent / "golden_rag_set.json"
+
+    if not Path(store_dir).exists():
+        return {"status": "SKIP — RAG store not built", "hint": "Run: python -m src.rag.ingest"}
+    if not golden_path.exists():
+        return {"status": "SKIP — eval/golden_rag_set.json not found"}
+
+    with open(golden_path, encoding="utf-8") as f:
+        golden = json.load(f)
+    cases = golden.get("cases", [])
+    if not cases:
+        return {"status": "SKIP — golden set is empty"}
+
+    store = load_chroma_store(store_dir)
+
+    hit1_sum = hit3_sum = mrr_sum = ndcg_sum = 0.0
+    per_category: dict[str, dict] = {}
+    missed: list[str] = []
+    n = 0
+
+    for case in cases:
+        query = case["query"]
+        gt_set = set(case["relevant_sections"])
+        category = case.get("category", "uncategorised")
+        chunks = retrieve(query, store, k=5)
+
+        hit1 = int(bool(chunks) and _section_matches_gt(chunks[0]["section_title"], gt_set))
+        hit3 = int(any(_section_matches_gt(c["section_title"], gt_set) for c in chunks[:3]))
+        mrr = 0.0
+        for rank, c in enumerate(chunks, 1):
+            if _section_matches_gt(c["section_title"], gt_set):
+                mrr = 1.0 / rank
+                break
+        ndcg = _ndcg(chunks, gt_set, k=5)
+
+        if not hit3:
+            missed.append(case["id"])
+
+        cat = per_category.setdefault(
+            category, {"n": 0, "hit@1": 0.0, "hit@3": 0.0, "MRR": 0.0, "nDCG@5": 0.0}
+        )
+        cat["n"] += 1
+        cat["hit@1"] += hit1
+        cat["hit@3"] += hit3
+        cat["MRR"] += mrr
+        cat["nDCG@5"] += ndcg
+
+        hit1_sum += hit1
+        hit3_sum += hit3
+        mrr_sum += mrr
+        ndcg_sum += ndcg
+        n += 1
+
+    # Average the per-category accumulators
+    category_breakdown = {
+        cat: {
+            "n": v["n"],
+            "hit@1": round(v["hit@1"] / v["n"], 4),
+            "hit@3": round(v["hit@3"] / v["n"], 4),
+            "MRR": round(v["MRR"] / v["n"], 4),
+            "nDCG@5": round(v["nDCG@5"] / v["n"], 4),
+        }
+        for cat, v in sorted(per_category.items())
+    }
+
+    return {
+        "n_cases": n,
+        "average": {
+            "hit@1": round(hit1_sum / n, 4) if n else 0,
+            "hit@3": round(hit3_sum / n, 4) if n else 0,
+            "MRR": round(mrr_sum / n, 4) if n else 0,
+            "nDCG@5": round(ndcg_sum / n, 4) if n else 0,
+        },
+        "by_category": category_breakdown,
+        "missed_cases": missed,
+    }
+
+
 # ── Section 3: Generation evaluation (LLM-as-judge) ─────────────────────────
 
 def run_generation_evaluation() -> dict:
@@ -479,6 +574,7 @@ def write_html_report(
     comparison_results: dict,
     ml_results: dict,
     retrieval_results: dict,
+    golden_results: dict,
     generation_results: dict,
     ragas_results: dict,
 ) -> str:
@@ -586,6 +682,35 @@ def write_html_report(
     else:
         p(f'<p class="skip-note">{retrieval_results.get("status","No retrieval data") if isinstance(retrieval_results,dict) else "No retrieval data"}</p>')
 
+    # ── 2b. Golden-set retrieval metrics ──
+    p('<h2>2b · Golden-Set Retrieval (30 curated queries)</h2>')
+    g_avg = golden_results.get("average", {}) if isinstance(golden_results, dict) else {}
+    if g_avg:
+        n_cases = golden_results.get("n_cases", "?")
+        p(f'<p style="font-size:13px;color:var(--text-dim);margin-bottom:14px;">'
+          f'Hand-labelled query → manual-section ground truth · {n_cases} cases.</p>')
+        p('<div class="score-grid">')
+        p(_score_card("hit@1", g_avg.get("hit@1"), scale=1.0))
+        p(_score_card("hit@3", g_avg.get("hit@3"), scale=1.0))
+        p(_score_card("MRR", g_avg.get("MRR"), scale=1.0))
+        p(_score_card("nDCG@5", g_avg.get("nDCG@5"), scale=1.0))
+        p('</div>')
+        by_cat = golden_results.get("by_category", {})
+        if by_cat:
+            p('<table><tr><th>Category</th><th>N</th><th>hit@1</th><th>hit@3</th><th>MRR</th><th>nDCG@5</th></tr>')
+            for cat, m in by_cat.items():
+                p(f'<tr><td>{cat}</td><td>{m.get("n","—")}</td>'
+                  f'<td class="{_score_class(m.get("hit@1",0),1.0)}">{m.get("hit@1","—")}</td>'
+                  f'<td class="{_score_class(m.get("hit@3",0),1.0)}">{m.get("hit@3","—")}</td>'
+                  f'<td class="{_score_class(m.get("MRR",0),1.0)}">{m.get("MRR","—")}</td>'
+                  f'<td class="{_score_class(m.get("nDCG@5",0),1.0)}">{m.get("nDCG@5","—")}</td></tr>')
+            p('</table>')
+        missed = golden_results.get("missed_cases", [])
+        if missed:
+            p(f'<p style="font-size:12px;color:var(--text-dim)">Missed (not in top-3): {", ".join(missed)}</p>')
+    else:
+        p(f'<p class="skip-note">{golden_results.get("status","No golden-set data") if isinstance(golden_results,dict) else "No golden-set data"}</p>')
+
     # ── 3. LLM-as-judge ──
     p('<h2>3 · Generation Quality — LLM-as-Judge (1–5 scale)</h2>')
     if "faithfulness_avg" in generation_results:
@@ -648,6 +773,7 @@ def write_report(
     comparison_results: dict,
     ml_results: dict,
     retrieval_results: dict,
+    golden_results: dict,
     generation_results: dict,
     ragas_results: dict,
 ) -> Path:
@@ -681,9 +807,17 @@ def write_report(
         _nested_to_md(ml_results),
         "",
         "---",
-        "## 2. Retrieval Metrics",
+        "## 2. Retrieval Metrics (fault-type router queries)",
         "",
         _nested_to_md(retrieval_results),
+        "",
+        "---",
+        "## 2b. Golden-Set Retrieval (30 curated queries)",
+        "",
+        "> Hand-labelled query → manual-section ground truth (`eval/golden_rag_set.json`).",
+        "> Broader sample than Section 2; query-level rather than fault-level.",
+        "",
+        _nested_to_md(golden_results),
         "",
         "---",
         "## 3. Generation Quality (LLM-as-Judge)",
@@ -724,7 +858,8 @@ def write_report(
     html_path = Path(__file__).parent.parent / "src" / "api" / "static" / "eval_report.html"
     try:
         html_content = write_html_report(
-            comparison_results, ml_results, retrieval_results, generation_results, ragas_results
+            comparison_results, ml_results, retrieval_results, golden_results,
+            generation_results, ragas_results
         )
         html_path.write_text(html_content, encoding="utf-8")
     except Exception as exc:
@@ -777,6 +912,22 @@ def main() -> None:
         retrieval_results = {"status": f"FAILED — {exc}"}
         errors.append(f"Retrieval: {exc}")
 
+    print("Running golden-set retrieval evaluation (30 curated queries) ...")
+    try:
+        golden_results = run_golden_retrieval_evaluation()
+        g_avg = golden_results.get("average", {})
+        if g_avg:
+            print(
+                f"  n={golden_results.get('n_cases')}  hit@1={g_avg.get('hit@1')}  "
+                f"hit@3={g_avg.get('hit@3')}  MRR={g_avg.get('MRR')}  nDCG@5={g_avg.get('nDCG@5')}"
+            )
+        else:
+            print(f"  {golden_results.get('status', 'done')}")
+    except Exception as exc:
+        print(f"  ERROR: {exc}", file=sys.stderr)
+        golden_results = {"status": f"FAILED — {exc}"}
+        errors.append(f"Golden retrieval: {exc}")
+
     print("Running generation evaluation (LLM-as-judge) ...")
     try:
         generation_results = run_generation_evaluation()
@@ -811,7 +962,7 @@ def main() -> None:
         ragas_results = {"status": f"FAILED — {exc}"}
         errors.append(f"RAGAS: {exc}")
 
-    report_path = write_report(comparison_results, ml_results, retrieval_results, generation_results, ragas_results)
+    report_path = write_report(comparison_results, ml_results, retrieval_results, golden_results, generation_results, ragas_results)
     print(f"\nEval report written to: {report_path}")
 
     if errors:

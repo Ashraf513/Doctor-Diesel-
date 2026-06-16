@@ -4,7 +4,7 @@ Auth module — JWT creation/validation and FastAPI dependency.
 Required env vars:
     JWT_SECRET_KEY  — random 32-byte hex string (e.g. openssl rand -hex 32)
     JWT_ALGORITHM   — optional, defaults to HS256
-    JWT_EXPIRE_HOURS — optional, defaults to 8
+    JWT_EXPIRE_HOURS — optional, defaults to 1 (short-lived; use /auth/refresh)
 """
 import os
 import uuid
@@ -25,7 +25,8 @@ _oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 _DUMMY_HASH: str = _bcrypt.hashpw(b"__timing_sentinel__", _bcrypt.gensalt(12)).decode()
 
 _ALGORITHM = os.environ.get("JWT_ALGORITHM", "HS256")
-_EXPIRE_HOURS = int(os.environ.get("JWT_EXPIRE_HOURS", "8"))
+# Short-lived access token (audit L-1); long sessions use /auth/refresh.
+_EXPIRE_HOURS = int(os.environ.get("JWT_EXPIRE_HOURS", "1"))
 # Refresh tokens are long-lived: the client exchanges them for fresh access
 # tokens without re-authenticating. Default 7 days.
 _REFRESH_EXPIRE_DAYS = int(os.environ.get("REFRESH_EXPIRE_DAYS", "7"))

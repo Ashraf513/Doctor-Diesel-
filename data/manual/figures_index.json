@@ -1,0 +1,1018 @@
+[
+  {
+    "graphic_id": "g00908788",
+    "illustration_no": 1,
+    "caption": "",
+    "section_title": "System Overview System Operation The 1104 models RF, RH, RK and 1106 model VK",
+    "page": 6,
+    "image_file": "g00908788.jpg"
+  },
+  {
+    "graphic_id": "g00954204",
+    "illustration_no": 2,
+    "caption": "The electronic system consists of the Electronic Control Module (ECM), the engine sensors, and the Machine Interface Connector (MIC). The ECM is the",
+    "section_title": "System Overview System Operation The 1104 models RF, RH, RK and 1106 model VK",
+    "page": 7,
+    "image_file": "g00954204.jpg"
+  },
+  {
+    "graphic_id": "g00284479",
+    "illustration_no": 3,
+    "caption": "Rated Fuel Limit – This term indicates the maximum allowable fuel position (longest injection pulse). This position will produce rated power for this engine",
+    "section_title": "Glossary Active Diagnostic Code – An active diagnostic",
+    "page": 11,
+    "image_file": "g00284479.jpg"
+  },
+  {
+    "graphic_id": "g00647144",
+    "illustration_no": 4,
+    "caption": "(1) Personal computer (PC) (2) Adapter Cable (Computer Serial Port) (3) Communication Adapter II",
+    "section_title": "Diagnostic Codes This list identifies the respective faults for the CID FMI and the J Code FMI codes. The CID FMI codes",
+    "page": 13,
+    "image_file": "g00647144.jpg"
+  },
+  {
+    "graphic_id": "g00954205",
+    "illustration_no": 5,
+    "caption": "1104 Typical example of left side sensor locations",
+    "section_title": "Sensors and Electrical Connectors",
+    "page": 20,
+    "image_file": "g00954205.jpg"
+  },
+  {
+    "graphic_id": "g00915379",
+    "illustration_no": 6,
+    "caption": "1104 engine Typical location of the VLPM",
+    "section_title": "Sensors and Electrical Connectors",
+    "page": 21,
+    "image_file": "g00915379.jpg"
+  },
+  {
+    "graphic_id": "g00882117",
+    "illustration_no": 7,
+    "caption": "1104 Typical example of right side sensor locations",
+    "section_title": "Sensors and Electrical Connectors",
+    "page": 21,
+    "image_file": "g00882117.jpg"
+  },
+  {
+    "graphic_id": "g00884570",
+    "illustration_no": 8,
+    "caption": "1106 Typical example of left side sensor locations",
+    "section_title": "Sensors and Electrical Connectors",
+    "page": 22,
+    "image_file": "g00884570.jpg"
+  },
+  {
+    "graphic_id": "g00908929",
+    "illustration_no": 9,
+    "caption": "1106 engine Typical location of the VLPM",
+    "section_title": "Sensors and Electrical Connectors",
+    "page": 23,
+    "image_file": "g00908929.jpg"
+  },
+  {
+    "graphic_id": "g00954214",
+    "illustration_no": 10,
+    "caption": "Typical example of right side sensor locations 1106",
+    "section_title": "Sensors and Electrical Connectors",
+    "page": 24,
+    "image_file": "g00954214.jpg"
+  },
+  {
+    "graphic_id": "g00954204",
+    "illustration_no": 11,
+    "caption": "Basic engine schematic",
+    "section_title": "Sensors and Electrical Connectors",
+    "page": 25,
+    "image_file": "g00954204_p025.jpg"
+  },
+  {
+    "graphic_id": "g01152042",
+    "illustration_no": 12,
+    "caption": "Schematic for the fuel injection pump and ECM power supply for engines with a Machine Interface Connector that has 70 pins Note: Each terminal end of the J1939 CAN data link must be connected with a 120 ohm terminating",
+    "section_title": "Engine Wiring Information The wiring diagrams are revised periodically. The",
+    "page": 26,
+    "image_file": "g01152042.jpg"
+  },
+  {
+    "graphic_id": "g00955504",
+    "illustration_no": 13,
+    "caption": "",
+    "section_title": "Engine Wiring Information The wiring diagrams are revised periodically. The",
+    "page": 27,
+    "image_file": "g00955504.jpg"
+  },
+  {
+    "graphic_id": "g00955499",
+    "illustration_no": 14,
+    "caption": "",
+    "section_title": "Engine Wiring Information The wiring diagrams are revised periodically. The",
+    "page": 28,
+    "image_file": "g00955499.jpg"
+  },
+  {
+    "graphic_id": "g01152386",
+    "illustration_no": 15,
+    "caption": "",
+    "section_title": "Engine Wiring Information The wiring diagrams are revised periodically. The",
+    "page": 29,
+    "image_file": "g01152386.jpg"
+  },
+  {
+    "graphic_id": "g01152104",
+    "illustration_no": 16,
+    "caption": "",
+    "section_title": "Engine Wiring Information The wiring diagrams are revised periodically. The",
+    "page": 30,
+    "image_file": "g01152104.jpg"
+  },
+  {
+    "graphic_id": "g01028820",
+    "illustration_no": 17,
+    "caption": "Oil pressure map for the 1104E engine",
+    "section_title": "E100 Low Engine Oil Pressure",
+    "page": 89,
+    "image_file": "g01028820.jpg"
+  },
+  {
+    "graphic_id": "g01028718",
+    "illustration_no": 18,
+    "caption": "Oil pressure map for the 1106E engine The Electronic Control Module (ECM) detects the following conditions:",
+    "section_title": "E100 Low Engine Oil Pressure",
+    "page": 89,
+    "image_file": "g01028718.jpg"
+  },
+  {
+    "graphic_id": "g00884730",
+    "illustration_no": 19,
+    "caption": "The sensor for the intake manifold pressure",
+    "section_title": "E883 Engine Failed To Stop When Fuel Solenoid Disengaged Conditions Which Generate This Code:",
+    "page": 93,
+    "image_file": "g00884730.jpg"
+  },
+  {
+    "graphic_id": "g00835146",
+    "illustration_no": 20,
+    "caption": "Engine oil pressure sensor",
+    "section_title": "E883 Engine Failed To Stop When Fuel Solenoid Disengaged Conditions Which Generate This Code:",
+    "page": 93,
+    "image_file": "g00835146.jpg"
+  },
+  {
+    "graphic_id": "g00954290",
+    "illustration_no": 21,
+    "caption": "Schematic of the +5 V supply for the engine pressure sensors Test Step 1. Inspect Electrical Connectors And Wiring.",
+    "section_title": "E883 Engine Failed To Stop When Fuel Solenoid Disengaged Conditions Which Generate This Code:",
+    "page": 94,
+    "image_file": "g00954290.jpg"
+  },
+  {
+    "graphic_id": "g00954709",
+    "illustration_no": 22,
+    "caption": "B. Perform a 45 N (10 lb) pull test on each of the wires in the ECM connector that are associated with the +5 V sensor supply:",
+    "section_title": "E883 Engine Failed To Stop When Fuel Solenoid Disengaged Conditions Which Generate This Code:",
+    "page": 95,
+    "image_file": "g00954709.jpg"
+  },
+  {
+    "graphic_id": "g00954711",
+    "illustration_no": 23,
+    "caption": "C. Refer to Troubleshooting, “Engine Wiring Information” for wiring instructions. D. Disconnect J1/P1 ECM engine harness connector",
+    "section_title": "E883 Engine Failed To Stop When Fuel Solenoid Disengaged Conditions Which Generate This Code:",
+    "page": 97,
+    "image_file": "g00954711.jpg"
+  },
+  {
+    "graphic_id": "g00954709",
+    "illustration_no": 24,
+    "caption": "A. Turn the keyswitch to the OFF position while the engine is OFF. B. Disconnect ECM connector J1/P1. Verify that all",
+    "section_title": "Air Inlet Heater Circuit - Test System Operation Description:",
+    "page": 99,
+    "image_file": "g00954709_p099.jpg"
+  },
+  {
+    "graphic_id": "g00878524",
+    "illustration_no": 25,
+    "caption": "Schematic for the air inlet heater starting aid",
+    "section_title": "Air Inlet Heater Circuit - Test System Operation Description:",
+    "page": 100,
+    "image_file": "g00878524.jpg"
+  },
+  {
+    "graphic_id": "g00878757",
+    "illustration_no": 26,
+    "caption": "ECM pin locations for air inlet heater starting aid",
+    "section_title": "Air Inlet Heater Circuit - Test System Operation Description:",
+    "page": 101,
+    "image_file": "g00878757.jpg"
+  },
+  {
+    "graphic_id": "g00954741",
+    "illustration_no": 27,
+    "caption": "MIC pin locations for the air inlet heater starting aid",
+    "section_title": "Air Inlet Heater Circuit - Test System Operation Description:",
+    "page": 101,
+    "image_file": "g00954741.jpg"
+  },
+  {
+    "graphic_id": "g00955292",
+    "illustration_no": 28,
+    "caption": "Schematic of the analog throttle demand sensor",
+    "section_title": "Analog Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 105,
+    "image_file": "g00955292.jpg"
+  },
+  {
+    "graphic_id": "g00997597",
+    "illustration_no": 29,
+    "caption": "ECM pin locations Test Step 1. Check for Connector Damage.",
+    "section_title": "Analog Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 105,
+    "image_file": "g00997597.jpg"
+  },
+  {
+    "graphic_id": "g00835148",
+    "illustration_no": 30,
+    "caption": "Typical example of the throttle demand sensor for the 1106 and 1104 engines A. Turn the keyswitch to the OFF position. B. Install a Breakout T with 3 terminals for this test",
+    "section_title": "Analog Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 107,
+    "image_file": "g00835148.jpg"
+  },
+  {
+    "graphic_id": "g01137361",
+    "illustration_no": 31,
+    "caption": "Connections for the ECM terminals A. Turn the keyswitch to the OFF position. B. Remove P:45 (+5 volt supply) and P:44 (sensor",
+    "section_title": "Analog Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 109,
+    "image_file": "g01137361.jpg"
+  },
+  {
+    "graphic_id": "g00854873",
+    "illustration_no": 32,
+    "caption": "Connections of the ECM terminals A. Turn the keyswitch to the OFF position. B. Remove terminal 16 from P1.",
+    "section_title": "Analog Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 111,
+    "image_file": "g00854873.jpg"
+  },
+  {
+    "graphic_id": "g00706977",
+    "illustration_no": 33,
+    "caption": "Accelerator pedal assembly A. Turn the keyswitch to the OFF position. B. Record the position of the sensor before removing",
+    "section_title": "Analog Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 112,
+    "image_file": "g00706977.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 34,
+    "caption": "Schematic for the CAN Data Link and the fuel injection pump",
+    "section_title": "CAN Data Link Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 114,
+    "image_file": "g00910876.jpg"
+  },
+  {
+    "graphic_id": "g00885803",
+    "illustration_no": 35,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Check the connectors and wiring for the following problems: damage, corrosion, abrasion, and",
+    "section_title": "CAN Data Link Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 115,
+    "image_file": "g00885803.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 36,
+    "caption": "Schematic of the CAN Data Link and the fuel injection pump",
+    "section_title": "CAN Data Link Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 116,
+    "image_file": "g00910876_p116.jpg"
+  },
+  {
+    "graphic_id": "g00885803",
+    "illustration_no": 37,
+    "caption": "A. Disconnect P1 from the ECM. Note: Do not disconnect P40 Fuel Injection Pump Connector.",
+    "section_title": "CAN Data Link Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 117,
+    "image_file": "g00885803_p117.jpg"
+  },
+  {
+    "graphic_id": "g00954759",
+    "illustration_no": 38,
+    "caption": "Schematic for the Data Link",
+    "section_title": "Data Link Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 119,
+    "image_file": "g00954759.jpg"
+  },
+  {
+    "graphic_id": "g00954767",
+    "illustration_no": 40,
+    "caption": "MIC pin locations A. Thoroughly inspect the following electrical connectors:",
+    "section_title": "Data Link Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 120,
+    "image_file": "g00954767.jpg"
+  },
+  {
+    "graphic_id": "g00954771",
+    "illustration_no": 41,
+    "caption": "D. Measure the voltage on P1 between sockets P1:56 (UNSWITCHED POSITIVE BATTERY) and P1:68 (NEGATIVE BATTERY).",
+    "section_title": "Data Link Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 122,
+    "image_file": "g00954771.jpg"
+  },
+  {
+    "graphic_id": "g00954774",
+    "illustration_no": 42,
+    "caption": "A. Turn the keyswitch to the ON position. B. Use a multimeter in order to measure the voltage between the pin A POSITIVE SWITCHED",
+    "section_title": "Data Link Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 123,
+    "image_file": "g00954774.jpg"
+  },
+  {
+    "graphic_id": "g00954776",
+    "illustration_no": 43,
+    "caption": "Typical bypass harness",
+    "section_title": "Data Link Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 124,
+    "image_file": "g00954776.jpg"
+  },
+  {
+    "graphic_id": "g00954771",
+    "illustration_no": 44,
+    "caption": "Pin locations for the Breakout T",
+    "section_title": "Data Link Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 124,
+    "image_file": "g00954771_p124.jpg"
+  },
+  {
+    "graphic_id": "g00872561",
+    "illustration_no": 45,
+    "caption": "Schematic of the throttle position sensor",
+    "section_title": "Digital Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 127,
+    "image_file": "g00872561.jpg"
+  },
+  {
+    "graphic_id": "g00872608",
+    "illustration_no": 46,
+    "caption": "ECM pin locations Test Step 1. Check for Connector Damage.",
+    "section_title": "Digital Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 127,
+    "image_file": "g00872608.jpg"
+  },
+  {
+    "graphic_id": "g00835148",
+    "illustration_no": 47,
+    "caption": "Typical example of the throttle position sensor for the 1104 and 1106 engines A. Turn the keyswitch to the OFF position. B. Install a Breakout T with 3 terminals for this test",
+    "section_title": "Digital Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 129,
+    "image_file": "g00835148_p129.jpg"
+  },
+  {
+    "graphic_id": "g01148457",
+    "illustration_no": 48,
+    "caption": "Connections for the ECM terminals A. Turn the keyswitch to the OFF position. B. Remove P1:17 (+8 volts) and P1:44 (sensor",
+    "section_title": "Digital Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 131,
+    "image_file": "g01148457.jpg"
+  },
+  {
+    "graphic_id": "g00854873",
+    "illustration_no": 49,
+    "caption": "Connections of the ECM terminals A. Turn the keyswitch to the OFF position. B. Remove terminal 16 from P1.",
+    "section_title": "Digital Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 133,
+    "image_file": "g00854873_p133.jpg"
+  },
+  {
+    "graphic_id": "g00706977",
+    "illustration_no": 50,
+    "caption": "Accelerator pedal assembly A. Turn the keyswitch to the OFF position. B. Record the position of the sensor before removing",
+    "section_title": "Digital Throttle Position Sensor Circuit - Test System Operation Description: Use this procedure if another procedure has directed",
+    "page": 134,
+    "image_file": "g00706977_p134.jpg"
+  },
+  {
+    "graphic_id": "g00954204",
+    "illustration_no": 51,
+    "caption": "Basic engine schematic",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 136,
+    "image_file": "g00954204_p136.jpg"
+  },
+  {
+    "graphic_id": "g01149572",
+    "illustration_no": 52,
+    "caption": "“VP30” Fuel injection pump connector (1) Data link (2) Unused",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 136,
+    "image_file": "g01149572.jpg"
+  },
+  {
+    "graphic_id": "g00955137",
+    "illustration_no": 53,
+    "caption": "Each end of the Machine SAE J1939 data link must be terminated with a 120 ohm resistor.",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 137,
+    "image_file": "g00955137.jpg"
+  },
+  {
+    "graphic_id": "g00863007",
+    "illustration_no": 54,
+    "caption": "ECM",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 138,
+    "image_file": "g00863007.jpg"
+  },
+  {
+    "graphic_id": "g00856894",
+    "illustration_no": 55,
+    "caption": "70 pin Machine Interface Connector.",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 139,
+    "image_file": "g00856894.jpg"
+  },
+  {
+    "graphic_id": "g01152393",
+    "illustration_no": 56,
+    "caption": "31 pin Machine Interface Connector.",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 139,
+    "image_file": "g01152393.jpg"
+  },
+  {
+    "graphic_id": "g00854362",
+    "illustration_no": 57,
+    "caption": "Connector receptacles (Deutsch) and connector plugs (Deutsch) (1) Wedge (receptacle) (2) Wedge (plug)",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 140,
+    "image_file": "g00854362.jpg"
+  },
+  {
+    "graphic_id": "g00835079",
+    "illustration_no": 58,
+    "caption": "3 pin Deutsch plug connector (A) +5 Volt (B) Sensor common",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 140,
+    "image_file": "g00835079.jpg"
+  },
+  {
+    "graphic_id": "g00835081",
+    "illustration_no": 59,
+    "caption": "2 pin Deutsch connector (1) Signal (2) Sensor common",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 141,
+    "image_file": "g00835081.jpg"
+  },
+  {
+    "graphic_id": "g00835090",
+    "illustration_no": 60,
+    "caption": "Deutsch data link connector (A) +Battery (B) - Battery",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 141,
+    "image_file": "g00835090.jpg"
+  },
+  {
+    "graphic_id": "g00640158",
+    "illustration_no": 61,
+    "caption": "Routing of the harness and insertion of the plug (1) Correctly routed harness (2) Correctly inserted plug",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 142,
+    "image_file": "g00640158.jpg"
+  },
+  {
+    "graphic_id": "g00705443",
+    "illustration_no": 62,
+    "caption": "Connector seals A. Ensure that the connector seals and the white sealing plugs are in place. If any of the seals",
+    "section_title": "Electrical Connectors - Inspect System Operation Description: Use this procedure in order to check the electrical",
+    "page": 144,
+    "image_file": "g00705443.jpg"
+  },
+  {
+    "graphic_id": "g00640220",
+    "illustration_no": 63,
+    "caption": "Pin retention of the connector (1) Contact point (2) Contact of the socket",
+    "section_title": "Electrical Power Supply Circuit",
+    "page": 146,
+    "image_file": "g00640220.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 64,
+    "caption": "Schematic of the power supply for the fuel injection pump Batteries give off flammable fumes which can ex- plode.",
+    "section_title": "Electrical Power Supply Circuit",
+    "page": 148,
+    "image_file": "g00910876_p148.jpg"
+  },
+  {
+    "graphic_id": "g00905719",
+    "illustration_no": 65,
+    "caption": "A. Thoroughly inspect the harness connector J1/P1. Also inspect the connections for the battery and the connections to the keyswitch. Refer to",
+    "section_title": "Electrical Power Supply Circuit",
+    "page": 149,
+    "image_file": "g00905719.jpg"
+  },
+  {
+    "graphic_id": "g00955807",
+    "illustration_no": 66,
+    "caption": "Test points for the Breakout T. A. Disconnect engine harness connector P1 from ECM connector J1 and insert a 70 Pin Breakout T.",
+    "section_title": "Electrical Power Supply Circuit",
+    "page": 150,
+    "image_file": "g00955807.jpg"
+  },
+  {
+    "graphic_id": "g00954776",
+    "illustration_no": 67,
+    "caption": "Bypass harness Note: This bypass harness is only for test applications. This bypass harness may be left only",
+    "section_title": "Electrical Power Supply Circuit",
+    "page": 151,
+    "image_file": "g00954776_p151.jpg"
+  },
+  {
+    "graphic_id": "g00883523",
+    "illustration_no": 68,
+    "caption": "",
+    "section_title": "Engine Oil Level Switch Circuit",
+    "page": 152,
+    "image_file": "g00883523.jpg"
+  },
+  {
+    "graphic_id": "g00955140",
+    "illustration_no": 69,
+    "caption": "",
+    "section_title": "Engine Oil Level Switch Circuit",
+    "page": 154,
+    "image_file": "g00955140.jpg"
+  },
+  {
+    "graphic_id": "g00955140",
+    "illustration_no": 70,
+    "caption": "A. Measure the resistance between P20:21 and P20:37 at the MIC. Expected Result:",
+    "section_title": "Engine Oil Level Switch Circuit",
+    "page": 155,
+    "image_file": "g00955140_p155.jpg"
+  },
+  {
+    "graphic_id": "g00955140",
+    "illustration_no": 71,
+    "caption": "A. Remove the wires P20:21 and P20:37 from the Machine Interface Connector (MIC). B. Insert a jumper wire between P20:21 and P20:37",
+    "section_title": "Engine Oil Level Switch Circuit",
+    "page": 156,
+    "image_file": "g00955140_p156.jpg"
+  },
+  {
+    "graphic_id": "g00954290",
+    "illustration_no": 72,
+    "caption": "Schematic of pressure sensors Test Step 1. Check For Active +5 V Sensor Supply Diagnostic Codes.",
+    "section_title": "Engine Pressure Sensor Open",
+    "page": 158,
+    "image_file": "g00954290_p158.jpg"
+  },
+  {
+    "graphic_id": "g00955141",
+    "illustration_no": 73,
+    "caption": "A. Thoroughly inspect the following terminal connections on the P1 ECM connector: • P:14 Intake Manifold Pressure",
+    "section_title": "Engine Pressure Sensor Open",
+    "page": 159,
+    "image_file": "g00955141.jpg"
+  },
+  {
+    "graphic_id": "g00664397",
+    "illustration_no": 74,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Disconnect the sensor from the engine harness. C. Connect a 3-Terminal Breakout T to the engine",
+    "section_title": "Engine Pressure Sensor Open",
+    "page": 161,
+    "image_file": "g00664397.jpg"
+  },
+  {
+    "graphic_id": "g00664397",
+    "illustration_no": 75,
+    "caption": "Terminals for the pressure sensor connector A. Turn the keyswitch to the ON position. B. Fabricate a jumper wire 150 mm (6 inch) long.",
+    "section_title": "Engine Pressure Sensor Open",
+    "page": 162,
+    "image_file": "g00664397_p162.jpg"
+  },
+  {
+    "graphic_id": "g00955141",
+    "illustration_no": 76,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Disconnect J1/P1.ECM connector. Thoroughly inspect both halves of the connectors for signs of",
+    "section_title": "Engine Pressure Sensor Open",
+    "page": 163,
+    "image_file": "g00955141_p163.jpg"
+  },
+  {
+    "graphic_id": "g00835107",
+    "illustration_no": 77,
+    "caption": "The schematic for the speed/timing sensor Test Step 1. Inspect the Electrical Connectors and Cables",
+    "section_title": "Engine Speed/Timing Sensor Circuit - Test System Operation Description: Use this procedure to troubleshoot the system under",
+    "page": 165,
+    "image_file": "g00835107.jpg"
+  },
+  {
+    "graphic_id": "g00985468",
+    "illustration_no": 78,
+    "caption": "Speed/timing sensor A. Turn the keyswitch to the OFF position. B. Refer to troubleshooting, “Elecrical Connectors",
+    "section_title": "Engine Speed/Timing Sensor Circuit - Test System Operation Description: Use this procedure to troubleshoot the system under",
+    "page": 166,
+    "image_file": "g00985468.jpg"
+  },
+  {
+    "graphic_id": "g00887704",
+    "illustration_no": 79,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Remove the P1 ECM connector. C. Use a multimeter to measure the resistance of the",
+    "section_title": "Engine Speed/Timing Sensor Circuit - Test System Operation Description: Use this procedure to troubleshoot the system under",
+    "page": 167,
+    "image_file": "g00887704.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 80,
+    "caption": "Schematic of the power supply for fuel injection pump",
+    "section_title": "Engine Speed/Timing Sensor Circuit - Test System Operation Description: Use this procedure to troubleshoot the system under",
+    "page": 169,
+    "image_file": "g00910876_p169.jpg"
+  },
+  {
+    "graphic_id": "g00835107",
+    "illustration_no": 81,
+    "caption": "Schematic for the speed/timing sensor",
+    "section_title": "Engine Speed/Timing Sensor Circuit - Test System Operation Description: Use this procedure to troubleshoot the system under",
+    "page": 169,
+    "image_file": "g00835107_p169.jpg"
+  },
+  {
+    "graphic_id": "g00885751",
+    "illustration_no": 82,
+    "caption": "",
+    "section_title": "Engine Speed/Timing Sensor Circuit - Test System Operation Description: Use this procedure to troubleshoot the system under",
+    "page": 170,
+    "image_file": "g00885751.jpg"
+  },
+  {
+    "graphic_id": "g00863550",
+    "illustration_no": 83,
+    "caption": "Fuel pump power supply A. Turn the keyswitch to the OFF position. B. Disconnect the P1 ECM connector and the P40",
+    "section_title": "Engine Speed/Timing Sensor Circuit - Test System Operation Description: Use this procedure to troubleshoot the system under",
+    "page": 170,
+    "image_file": "g00863550.jpg"
+  },
+  {
+    "graphic_id": "g00863550",
+    "illustration_no": 84,
+    "caption": "Fuel pump power supply C. Perform a continuity test between P40:8 fuel injection pump connector and the following",
+    "section_title": "Engine Temperature Sensor Open or Short Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 171,
+    "image_file": "g00863550_p171.jpg"
+  },
+  {
+    "graphic_id": "g00955142",
+    "illustration_no": 85,
+    "caption": "Schematic for engine temperature sensors",
+    "section_title": "Engine Temperature Sensor Open or Short Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 172,
+    "image_file": "g00955142.jpg"
+  },
+  {
+    "graphic_id": "g00835142",
+    "illustration_no": 86,
+    "caption": "Engine coolant temperature sensor and intake manifold air temperature sensor Test Step 1. Verify All Active Diagnostic Codes.",
+    "section_title": "Engine Temperature Sensor Open or Short Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 172,
+    "image_file": "g00835142.jpg"
+  },
+  {
+    "graphic_id": "g00955143",
+    "illustration_no": 87,
+    "caption": "A. Thoroughly inspect ECM engine harness connector J1/P1 and the suspect sensor connector. Refer to Troubleshooting, “Electrical",
+    "section_title": "Engine Temperature Sensor Open or Short Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 173,
+    "image_file": "g00955143.jpg"
+  },
+  {
+    "graphic_id": "g00835142",
+    "illustration_no": 88,
+    "caption": "Engine coolant temperature sensor A. Turn the keyswitch to the OFF position. B. Disconnect the sensor connector of the sensor",
+    "section_title": "Engine Temperature Sensor Open or Short Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 175,
+    "image_file": "g00835142_p175.jpg"
+  },
+  {
+    "graphic_id": "g00955143",
+    "illustration_no": 89,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Disconnect the J1/P1 ECM connector. C. Disconnect the connector for the ECM harness.",
+    "section_title": "Engine Temperature Sensor Open or Short Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 177,
+    "image_file": "g00955143_p177.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 90,
+    "caption": "Schematic for the fuel injection pump",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 179,
+    "image_file": "g00910876_p179.jpg"
+  },
+  {
+    "graphic_id": "g00908788",
+    "illustration_no": 91,
+    "caption": "Schematic for the electronically controlled fuel system Test Step 1. Check the Batteries A. Measure no-load battery voltage at the battery",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 180,
+    "image_file": "g00908788_p180.jpg"
+  },
+  {
+    "graphic_id": "g00856174",
+    "illustration_no": 92,
+    "caption": "Connections in the machine interface connector for the fuel injection pump",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 181,
+    "image_file": "g00856174.jpg"
+  },
+  {
+    "graphic_id": "g00908748",
+    "illustration_no": 93,
+    "caption": "P40/J40 Fuel injection pump connector and the VLPM",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 181,
+    "image_file": "g00908748.jpg"
+  },
+  {
+    "graphic_id": "g00856527",
+    "illustration_no": 94,
+    "caption": "Breakout T",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 183,
+    "image_file": "g00856527.jpg"
+  },
+  {
+    "graphic_id": "g00856174",
+    "illustration_no": 95,
+    "caption": "Connections in the J20/P20 Machine Interface Connector for the fuel injection pump A. Disconnect the machine interface connector P20 from ECM connector J1 and insert a 70 Pin",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 183,
+    "image_file": "g00856174_p183.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 96,
+    "caption": "Schematic for the fuel injection pump and the ECM power supply A. Turn the Keyswitch to the OFF position. B. Disconnect the P40 connector from the fuel",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 184,
+    "image_file": "g00910876_p184.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 97,
+    "caption": "Schematic for the fuel injection pump and the ECM power supply A. Turn the keyswitch to the ON position. B. Measure the voltage between the following",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 185,
+    "image_file": "g00910876_p185.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 98,
+    "caption": "Schematic for the fuel injection pump and the ECM power supply A. Turn the keyswitch to the ON position. B. Measure the voltage between the switched side",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 186,
+    "image_file": "g00910876_p186.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 99,
+    "caption": "Schematic for the fuel injection pump and the ECM power supply A. Turn the keyswitch to the ON position. B. Measure the voltage between terminal C and",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 187,
+    "image_file": "g00910876_p187.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 100,
+    "caption": "Schematic for the fuel injection pump and the ECM power supply",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 189,
+    "image_file": "g00910876_p189.jpg"
+  },
+  {
+    "graphic_id": "g00955177",
+    "illustration_no": 101,
+    "caption": "Breakout T A. Disconnect P20 MIC. B. Connect a Breakout T between P20 and J20.",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 189,
+    "image_file": "g00955177.jpg"
+  },
+  {
+    "graphic_id": "g00910876",
+    "illustration_no": 102,
+    "caption": "Schematic for the fuel injection pump and the ECM power supply",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 190,
+    "image_file": "g00910876_p190.jpg"
+  },
+  {
+    "graphic_id": "g00955177",
+    "illustration_no": 103,
+    "caption": "Breakout T A. Turn the keyswitch to the OFF position. B. Disconnect P1 ECM connector.",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 191,
+    "image_file": "g00955177_p191.jpg"
+  },
+  {
+    "graphic_id": "g00907932",
+    "illustration_no": 104,
+    "caption": "Connections for the J20/P20 machine interface connector and the power supply for the fuel injection pump",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 192,
+    "image_file": "g00907932.jpg"
+  },
+  {
+    "graphic_id": "g00907931",
+    "illustration_no": 105,
+    "caption": "Connections for the fuel injection pump control unit and VLPM Note: This test is designed to measure the resistance of the pump power supply by allowing a current to",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 193,
+    "image_file": "g00907931.jpg"
+  },
+  {
+    "graphic_id": "g00908544",
+    "illustration_no": 106,
+    "caption": "Voltage load protection module (VLPM) connections Use this test in order to verify that the Voltage Load Protection Module (VLPM) has the correct resistance.",
+    "section_title": "Fuel Injection Pump Circuit - Test System Operation Description: Use this procedure under the following",
+    "page": 194,
+    "image_file": "g00908544.jpg"
+  },
+  {
+    "graphic_id": "g00954720",
+    "illustration_no": 107,
+    "caption": "Circuit for the indicator lamps",
+    "section_title": "Indicator Lamp Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 195,
+    "image_file": "g00954720.jpg"
+  },
+  {
+    "graphic_id": "g00954724",
+    "illustration_no": 108,
+    "caption": "Machine Interface Connector (MIC) pin locations for the indicator lamps.",
+    "section_title": "Indicator Lamp Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 196,
+    "image_file": "g00954724.jpg"
+  },
+  {
+    "graphic_id": "g00913254",
+    "illustration_no": 109,
+    "caption": "ECM pin locations for the indicator lamps",
+    "section_title": "Indicator Lamp Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 196,
+    "image_file": "g00913254.jpg"
+  },
+  {
+    "graphic_id": "g00955196",
+    "illustration_no": 110,
+    "caption": "Schematic for the mode selector switch",
+    "section_title": "Mode Selection Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 199,
+    "image_file": "g00955196.jpg"
+  },
+  {
+    "graphic_id": "g00878231",
+    "illustration_no": 111,
+    "caption": "ECM pin locations for the mode selector switch",
+    "section_title": "Mode Selection Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 199,
+    "image_file": "g00878231.jpg"
+  },
+  {
+    "graphic_id": "g00955199",
+    "illustration_no": 112,
+    "caption": "MIC pin locations for the mode selector switch A. Turn the keyswitch OFF. B. Thoroughly inspect J1/P1 ECM connector, and the",
+    "section_title": "Mode Selection Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 200,
+    "image_file": "g00955199.jpg"
+  },
+  {
+    "graphic_id": "g00955199",
+    "illustration_no": 113,
+    "caption": "A. Turn the keyswitch to the OFF position. Disconnect the suspect mode switch. B. Perform the following procedure to test the circuit",
+    "section_title": "Mode Selection Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 201,
+    "image_file": "g00955199_p201.jpg"
+  },
+  {
+    "graphic_id": "g00955199",
+    "illustration_no": 114,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Reconnect the suspect switch. C. Disconnect the P20 connector from the J20 MIC.",
+    "section_title": "Mode Selection Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 202,
+    "image_file": "g00955199_p202.jpg"
+  },
+  {
+    "graphic_id": "g00878231",
+    "illustration_no": 115,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Disconnect the P1 connector from the ECM connector.",
+    "section_title": "Mode Selection Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 203,
+    "image_file": "g00878231_p203.jpg"
+  },
+  {
+    "graphic_id": "g00907553",
+    "illustration_no": 116,
+    "caption": "Schematic for the set speed switch Test Step 1. Inspect Electrical Connectors and Wiring",
+    "section_title": "Set Speed Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 205,
+    "image_file": "g00907553.jpg"
+  },
+  {
+    "graphic_id": "g00907849",
+    "illustration_no": 117,
+    "caption": "",
+    "section_title": "Set Speed Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 207,
+    "image_file": "g00907849.jpg"
+  },
+  {
+    "graphic_id": "g00955250",
+    "illustration_no": 118,
+    "caption": "A. Disconnect the P20/J20 machine interface connector. B. Insert a 70 pin Breakout T between the P20 and",
+    "section_title": "Set Speed Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 207,
+    "image_file": "g00955250.jpg"
+  },
+  {
+    "graphic_id": "g00955250",
+    "illustration_no": 119,
+    "caption": "",
+    "section_title": "Set Speed Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 208,
+    "image_file": "g00955250_p208.jpg"
+  },
+  {
+    "graphic_id": "g00955250",
+    "illustration_no": 120,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Connect the cables to the suspect switch. C. Disconnect the P20:11 set speed control resume",
+    "section_title": "Set Speed Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 210,
+    "image_file": "g00955250_p210.jpg"
+  },
+  {
+    "graphic_id": "g00907849",
+    "illustration_no": 121,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Reconnect the P20 MIC. C. Disconnect P1 ECM connector from the ECM.",
+    "section_title": "Set Speed Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 211,
+    "image_file": "g00907849_p211.jpg"
+  },
+  {
+    "graphic_id": "g00905920",
+    "illustration_no": 122,
+    "caption": "Table 13 Correlation Between Throttle Switch Position and Status of the Throttle Inputs Status on the Electronic Service Tool",
+    "section_title": "Throttle Switch Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 213,
+    "image_file": "g00905920.jpg"
+  },
+  {
+    "graphic_id": "g00874926",
+    "illustration_no": 123,
+    "caption": "",
+    "section_title": "Throttle Switch Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 215,
+    "image_file": "g00874926.jpg"
+  },
+  {
+    "graphic_id": "g00977350",
+    "illustration_no": 124,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Disconnect J1/P1 ECM connector from the J20/P20 MIC.",
+    "section_title": "Throttle Switch Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 215,
+    "image_file": "g00977350.jpg"
+  },
+  {
+    "graphic_id": "g00874926",
+    "illustration_no": 125,
+    "caption": "",
+    "section_title": "Throttle Switch Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 217,
+    "image_file": "g00874926_p217.jpg"
+  },
+  {
+    "graphic_id": "g00977350",
+    "illustration_no": 126,
+    "caption": "",
+    "section_title": "Throttle Switch Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 217,
+    "image_file": "g00977350_p217.jpg"
+  },
+  {
+    "graphic_id": "g00874926",
+    "illustration_no": 127,
+    "caption": "",
+    "section_title": "Throttle Switch Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 218,
+    "image_file": "g00874926_p218.jpg"
+  },
+  {
+    "graphic_id": "g00977350",
+    "illustration_no": 128,
+    "caption": "A. Turn the keyswitch to the OFF position. B. Disconnect ECM connector J1/P1 and remove the wire for the suspect throttle input from ECM",
+    "section_title": "Throttle Switch Circuit - Test System Operation Description: Use this procedure under the following circumstances:",
+    "page": 219,
+    "image_file": "g00977350_p219.jpg"
+  }
+]

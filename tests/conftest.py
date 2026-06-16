@@ -10,3 +10,7 @@ import os
 
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-1234567890abcdef")
+# Keep the API suite fast and deterministic: don't load the heavy figure vector
+# store on every TestClient lifespan. The figure feature is covered directly in
+# test_figures.py; the `figures` response field still defaults to [].
+os.environ.setdefault("FIGURES_ENABLED", "false")

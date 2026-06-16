@@ -51,8 +51,10 @@ Provide a concise, safety-first repair summary:"""
 def build_qa_prompt(question: str, chunks: list[dict]) -> str:
     """Construct a grounded prompt for an open field question (not fault-triggered).
 
-    Same scope guardrail as build_repair_prompt — diesel/generator technical & repair
-    topics only — but answers a free-text question instead of a detected fault.
+    Same cardinal rule as build_repair_prompt: the answer must come ONLY from the
+    retrieved Perkins manual sections. The model may not supplement with general
+    knowledge — if the manual does not cover the question it must say so. This keeps
+    every answer the assistant gives traceable to the source PDF.
     """
     chunk_text = "\n\n".join(
         f"[Section: {c.get('section_title', 'Unknown')}]\n{c['text']}"
@@ -66,21 +68,22 @@ generators, and their maintenance, operation, or repair.
   do NOT answer it. Briefly reply that you can only help with diesel engine
   and generator technical and repair questions, and stop.
 
-Answer the question below for a field technician.
-- Lead with any relevant SAFETY WARNINGS.
-- Prefer the manual sections below; cite the section title in brackets after any
-  step taken from them, e.g. [Low Power].
-- If the manual sections do not cover the question, you may give general,
-  well-established diesel/generator maintenance guidance, but clearly note it is
-  general guidance and not from the manual.
-- Do NOT invent torque specs, part numbers, or manufacturer-specific procedures.
+Answer the question below for a field technician, using ONLY the manual sections
+provided.
+- Lead with any relevant SAFETY WARNINGS from the manual.
+- Use ONLY information found in the retrieved manual sections below.
+- Cite the section title in brackets after each step, e.g. [Low Power].
+- If the retrieved manual sections do not contain the answer, reply exactly:
+  "This is not covered in the retrieved manual sections." and stop.
+- Do NOT use outside knowledge. Do NOT invent torque specs, part numbers,
+  procedures, or warnings that are not present in the text below.
 
 Retrieved manual sections:
 {chunk_text}
 
 Question: {question}
 
-Provide a concise, safety-first answer:"""
+Provide a concise, safety-first answer grounded only in the sections above:"""
 
 
 _DEFAULT_MODEL = "claude-sonnet-4-6"
@@ -228,14 +231,25 @@ def generate_answer(
     model: str | None = None,
 ) -> dict:
     """
-    Answer a free-text field question, grounded in retrieved manual chunks and
-    scoped to diesel/generator technical & repair topics. Returns {answer, sources, provider}.
+    Answer a free-text field question, grounded ONLY in retrieved manual chunks and
+    scoped to diesel/generator technical & repair topics.
+    Returns {answer, sources, provider, guardrail}.
 
-    Unlike generate_repair_summary, this does not require chunks — an open question
-    may have no matching manual section, in which case the model gives general,
-    clearly-labelled guidance (still within scope).
+    Like generate_repair_summary, the answer is held to the cardinal rule (PDF-only):
+    when the manual does not cover the question the model says so rather than drawing
+    on outside knowledge. The output is run through the same guardrails as the repair
+    summary — citation + grounded-numeric-spec checks — and GUARDRAILS_STRICT=true
+    turns a failed verdict into a hard error.
     """
     prompt = build_qa_prompt(question, retrieved_chunks)
     sources = sorted({c.get("section_title", "Unknown") for c in retrieved_chunks})
     text, provider = _complete(prompt, model)
-    return {"answer": text, "sources": sources, "provider": provider}
+
+    from src.rag.guardrails import validate_repair_summary
+    verdict = validate_repair_summary(text, retrieved_chunks, sources)
+    if not verdict["passed"]:
+        logger.warning("Answer failed guardrails: %s", verdict["issues"])
+        if os.environ.get("GUARDRAILS_STRICT", "false").lower() == "true":
+            raise ValueError(f"Answer failed guardrails: {verdict['issues']}")
+
+    return {"answer": text, "sources": sources, "provider": provider, "guardrail": verdict}

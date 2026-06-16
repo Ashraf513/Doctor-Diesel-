@@ -119,6 +119,38 @@ def test_login_unknown_user_returns_401(client):
     assert r.status_code == 401
 
 
+# ── Self-registration (privilege-escalation guard, finding C-1) ────────────────
+
+def test_register_creates_operator(client):
+    r = client.post(
+        "/auth/register",
+        json={"username": "selfsignup", "password": "longenoughpw"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["role"] == "operator"
+
+
+def test_register_ignores_client_supplied_role(client):
+    """A client must never be able to self-assign manager/engineer (finding C-1)."""
+    r = client.post(
+        "/auth/register",
+        json={"username": "wannabeadmin", "password": "longenoughpw", "role": "manager"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["role"] == "operator"
+    # And the granted token must not unlock manager-only endpoints.
+    token = r.json()["access_token"]
+    assert client.get("/admin/users", headers=_auth(token)).status_code == 403
+
+
+def test_register_rejects_short_password(client):
+    r = client.post(
+        "/auth/register",
+        json={"username": "shortpw", "password": "short"},
+    )
+    assert r.status_code == 422
+
+
 # ── /auth/me ──────────────────────────────────────────────────────────────────
 
 def test_me_returns_current_user(client):
@@ -177,7 +209,7 @@ def test_admin_create_user(client):
     mgr_token = _token(client, "mgr", "mgrpass")
     r = client.post(
         "/admin/users",
-        json={"username": "newop", "password": "newpass", "role": "operator"},
+        json={"username": "newop", "password": "newoppassword", "role": "operator"},
         headers=_auth(mgr_token),
     )
     assert r.status_code == 201

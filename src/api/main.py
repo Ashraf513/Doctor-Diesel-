@@ -21,7 +21,9 @@ from slowapi.util import get_remote_address
 
 try:
     from dotenv import load_dotenv
-    load_dotenv(override=True)
+    # override=False so real environment variables (e.g. container/secret-manager
+    # injected) take precedence over any .env file on disk (audit M-4).
+    load_dotenv(override=False)
 except ImportError:
     pass
 
@@ -158,6 +160,19 @@ async def lifespan(app: FastAPI):
         except Exception as exc:
             logger.warning("RAG store not pre-loaded: %s", exc)
 
+    # Manual figures (diagrams attached to answers). Naturally inert until the
+    # figure store is built via `python -m src.rag.figures`.
+    figures_store_dir = os.environ.get("FIGURES_STORE_DIR", str(REPO_ROOT / "rag_store" / "figures"))
+    figures_index_path = REPO_ROOT / "data" / "manual" / "figures_index.json"
+    if _settings.figures_enabled and Path(figures_store_dir).exists() and figures_index_path.exists():
+        try:
+            from src.rag.figures import load_figures_index, load_figures_store
+            _artifacts["figures_index"] = load_figures_index(str(figures_index_path))
+            _artifacts["figures_store"] = load_figures_store(figures_store_dir)
+            logger.info("Figure store loaded (%d figures).", len(_artifacts["figures_index"]))
+        except Exception as exc:
+            logger.warning("Figure store not pre-loaded: %s", exc)
+
     yield
     _artifacts.clear()
     logger.info("Artifacts cleared on shutdown.")
@@ -173,10 +188,20 @@ app.state.limiter = _limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 _cors_origins = _settings.cors_origins_list
+# Never combine a wildcard origin with credentialed requests (audit H-1): the
+# `*` + allow_credentials=True pairing is invalid per the CORS spec and widens
+# the attack surface. When origins is wildcard, credentials are disabled; lock
+# CORS_ALLOWED_ORIGINS to an explicit allow-list to use credentials.
+_cors_wildcard = "*" in _cors_origins
+if _cors_wildcard:
+    logger.warning(
+        "CORS is configured with a wildcard origin (CORS_ALLOWED_ORIGINS=*); "
+        "credentials are disabled. Set an explicit origin allow-list for production."
+    )
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
-    allow_credentials=True,
+    allow_credentials=not _cors_wildcard,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -282,9 +307,14 @@ def login(request: Request, credentials: UserLogin) -> Token:
 @app.post("/auth/register", response_model=Token, tags=["auth"])
 @_limiter.limit("5/minute")
 def register(request: Request, data: UserRegister) -> Token:
-    """Self-registration: create a new account with the chosen role and return a JWT."""
+    """Self-registration: create a new low-privilege account and return a JWT.
+
+    Self-registration ALWAYS creates an `operator`. The role is server-assigned,
+    never taken from the request — accepting a client-supplied role here would let
+    anyone mint themselves a `manager` token and take over the admin API.
+    """
     try:
-        user = create_user(data.username, hash_password(data.password), data.role)
+        user = create_user(data.username, hash_password(data.password), "operator")
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     access = create_access_token(user["id"], user["username"], user["role"])
@@ -448,6 +478,21 @@ def predict_batch_endpoint(
     )
 
 
+def _match_response_figures(query: str, section_titles: list[str], skip: bool = False) -> list[dict]:
+    """Attach confident manual diagrams to a response.
+
+    No-op (returns []) when the figure store was not built/loaded, so the feature
+    is naturally inert until `python -m src.rag.figures` has run.
+    """
+    if skip:
+        return []
+    index = _artifacts.get("figures_index")
+    if not index:
+        return []
+    from src.rag.figures import match_figures
+    return match_figures(query, section_titles, index, store=_artifacts.get("figures_store"))
+
+
 @app.post("/diagnose", response_model=DiagnosisResult, tags=["diagnosis"])
 @_limiter.limit("10/minute")
 def diagnose_endpoint(
@@ -459,14 +504,19 @@ def diagnose_endpoint(
     """Full predict→fix loop via LangGraph supervisor: fault prediction + RAG repair guidance."""
     t0 = time.perf_counter()
     raw_row = np.array(body.features, dtype=np.float32)
+    _rid = getattr(request.state, "request_id", None)
     try:
         result = run_diagnosis(raw_row, artifacts=_artifacts)
     except EnvironmentError as exc:
-        raise HTTPException(status_code=503, detail=f"LLM configuration error: {exc}")
+        # Detail is logged server-side; the client gets a generic message (audit M-1).
+        logger.error("Diagnosis LLM configuration error rid=%s: %s", _rid, exc)
+        raise HTTPException(status_code=503, detail="LLM service is not configured. Contact an administrator.")
     except RuntimeError as exc:
-        raise HTTPException(status_code=502, detail=f"LLM service error: {exc}")
+        logger.error("Diagnosis LLM service error rid=%s: %s", _rid, exc)
+        raise HTTPException(status_code=502, detail="The diagnosis service is temporarily unavailable. Please retry.")
     except ValueError as exc:
-        raise HTTPException(status_code=500, detail=f"Diagnosis error: {exc}")
+        logger.error("Diagnosis error rid=%s: %s", _rid, exc)
+        raise HTTPException(status_code=500, detail="Could not complete the diagnosis for the supplied input.")
     vi = _artifacts.get("version_info", {})
     result["model_version"] = f"{vi.get('model_name', '?')}:{vi.get('clf_hash', '?')}"
     result["low_confidence"] = result["confidence"] < _CONFIDENCE_THRESHOLD
@@ -495,6 +545,11 @@ def diagnose_endpoint(
     # never affects the request outcome (no-op unless EMAIL_ALERTS_ENABLED).
     if result.get("urgency") == "HIGH":
         background_tasks.add_task(send_high_urgency_alert, dict(result), dict(current_user))
+    result["figures"] = _match_response_figures(
+        f"{result.get('fault_type', '')} {result.get('repair_summary', '')}",
+        [c.get("section_title", "") for c in result.get("retrieved_chunks", [])],
+        skip=result.get("fault_type") == "Normal",
+    )
     return DiagnosisResult(**result)
 
 
@@ -522,12 +577,15 @@ def ask_endpoint(
     from src.rag.generate import generate_answer
 
     chunks = retrieve(body.question, store, k=5)
+    _rid = getattr(request.state, "request_id", None)
     try:
         result = generate_answer(body.question, chunks)
     except EnvironmentError as exc:
-        raise HTTPException(status_code=503, detail=f"LLM configuration error: {exc}")
+        logger.error("/ask LLM configuration error rid=%s: %s", _rid, exc)
+        raise HTTPException(status_code=503, detail="LLM service is not configured. Contact an administrator.")
     except RuntimeError as exc:
-        raise HTTPException(status_code=502, detail=f"LLM service error: {exc}")
+        logger.error("/ask LLM service error rid=%s: %s", _rid, exc)
+        raise HTTPException(status_code=502, detail="The assistant is temporarily unavailable. Please retry.")
 
     _append_audit(
         {
@@ -541,6 +599,9 @@ def ask_endpoint(
             "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
         },
         request_id=getattr(request.state, "request_id", None),
+    )
+    result["figures"] = _match_response_figures(
+        body.question, [c.get("section_title", "") for c in chunks]
     )
     return AskResponse(**result)
 
@@ -643,7 +704,9 @@ def diagnose_stream_endpoint(
                 for text_chunk in stream.text_stream:
                     yield f"data: {json.dumps({'token': text_chunk})}\n\n"
         except Exception as exc:
-            yield f"data: {json.dumps({'token': f'[LLM error: {exc}]'})}\n\n"
+            # Log the detail; send the client only a generic message (audit M-1).
+            logger.error("Diagnose-stream LLM error: %s", exc)
+            yield f"data: {json.dumps({'token': '[The repair assistant is temporarily unavailable.]'})}\n\n"
 
         sources = sorted({c.get("section_title", "Unknown") for c in chunks})
         yield f"data: {json.dumps({'sources': sources, 'done': True})}\n\n"
