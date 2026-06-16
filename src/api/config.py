@@ -44,10 +44,23 @@ class Settings(BaseSettings):
     cohere_rerank_model: str = "rerank-english-v3.0"
     guardrails_strict: bool = False
 
+    # ── Voice I/O (speech-to-text + text-to-speech via OpenAI) ────────────────
+    # OFF by default; needs OPENAI_API_KEY too (see src/api/audio.audio_enabled).
+    audio_enabled: bool = False
+    whisper_model: str = "whisper-1"
+    tts_model: str = "gpt-4o-mini-tts"
+    tts_voice: str = "alloy"
+
     # ── Manual figures (diagrams attached to answers) ─────────────────────────
     # Naturally inert until the figure store is built (python -m src.rag.figures);
     # set FIGURES_ENABLED=false to force-disable even when the store exists.
     figures_enabled: bool = True
+
+    # ── Agentic tool-calling entry point (POST /agent/ask) ────────────────────
+    # Off by default. When true (and the RAG store + ANTHROPIC_API_KEY are
+    # available), the lifespan builds a LangGraph ReAct agent that the LLM drives
+    # by choosing tools (search_manual, lookup_fault_repair, diagnose_from_sensors).
+    agent_enabled: bool = False
 
     # ── ML ────────────────────────────────────────────────────────────────────
     confidence_threshold: float = 0.7

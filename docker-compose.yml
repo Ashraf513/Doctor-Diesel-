@@ -4,11 +4,24 @@ services:
     ports:
       - "8000:8000"
     env_file: .env
+    environment:
+      # The RAG embedding model (all-MiniLM-L6-v2) is NOT baked into the image; it
+      # is fetched from HuggingFace at first RAG use. The LFS/CDN download can hang
+      # on restricted networks and block startup. We mount the host HF cache (which
+      # already has the model, since rag_store was built locally) and force offline
+      # mode so the container never reaches the network for it.
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
     restart: unless-stopped
     volumes:
       - ./data/processed:/app/data/processed:ro
       - ./src/ml/models:/app/src/ml/models:ro
-      - ./rag_store:/app/rag_store:ro
+      # Pre-downloaded HuggingFace cache from the host (contains the embedding model)
+      - ${USERPROFILE}/.cache/huggingface:/home/appuser/.cache/huggingface
+      # ChromaDB's PersistentClient opens SQLite in write mode (WAL/locking) even
+      # for read-only queries, so this mount cannot be :ro — it fails with
+      # "attempt to write a readonly database" and 500s /diagnose and /ask.
+      - ./rag_store:/app/rag_store
       # Separate mutable files from read-only data to limit blast radius
       - ./data/users.db:/app/data/users.db
       - ./data/audit.jsonl:/app/data/audit.jsonl

@@ -1,15 +1,19 @@
 """
 Output guardrails for RAG generation.
 
-Enforces the cardinal rule — "never invent steps, specs, or warnings not in the
-retrieved context" — by validating the model's output *after* generation:
+The assistant's scope is electrical generators, diesel engines, and fixing them.
+The retrieved manual is the preferred source, but the model is allowed to answer
+from general generator/engine repair knowledge when the manual does not cover the
+question — provided it labels that content ("[General knowledge]" / "not covered")
+so it stays distinguishable from the manual. These guardrails validate the output
+*after* generation against that policy:
 
   1. not-empty       — a usable summary was produced
-  2. citation        — at least one cited section maps to a retrieved source
-                       (or the model explicitly says the manual does not cover it)
-  3. grounded specs  — every numeric spec (torque/pressure/etc.) in the answer
-                       also appears in the retrieved context; otherwise it is a
-                       likely hallucination
+  2. citation        — at least one cited section maps to a retrieved source, OR
+                       the answer is flagged as general knowledge / not covered
+  3. grounded specs  — numeric specs presented as coming from the manual must
+                       appear in the retrieved context; specs in a part flagged
+                       as general knowledge are allowed (the user opted into it)
 
 Validation is advisory by default (a verdict is attached to the result and a
 warning logged). Set GUARDRAILS_STRICT=true to make a failed verdict raise.
@@ -17,12 +21,29 @@ warning logged). Set GUARDRAILS_STRICT=true to make a failed verdict raise.
 import re
 
 # Numbers immediately followed by an engineering unit — the kind of spec the
-# model must never fabricate (the prompt explicitly forbids inventing torque specs).
+# model must never fabricate *and attribute to the manual*.
 _SPEC_PATTERN = re.compile(
     r"\d+(?:\.\d+)?\s?(?:nm|n·m|n-m|psi|bar|kpa|mpa|°c|°f|degc|degf|rpm|mm|cm|kg|lb|ft-?lbs?)",
     re.IGNORECASE,
 )
 _CITATION_PATTERN = re.compile(r"\[([^\[\]]+)\]")
+
+# Phrases the model uses to flag that an answer (or part of it) draws on general
+# knowledge rather than the retrieved manual. When present, manual-grounding
+# checks are relaxed because the content is honestly labelled, not hallucinated.
+_GENERAL_KNOWLEDGE_MARKERS = (
+    "general knowledge",
+    "not covered",
+    "not in the retrieved",
+    "not in the manual",
+    "outside the manual",
+)
+
+
+def uses_general_knowledge(text: str) -> bool:
+    """True if the answer flags that it is (partly) drawing on general knowledge."""
+    low = text.lower()
+    return any(marker in low for marker in _GENERAL_KNOWLEDGE_MARKERS)
 
 
 def extract_citations(text: str) -> list[str]:
@@ -37,9 +58,10 @@ def check_not_empty(summary: str) -> str | None:
 
 
 def check_citation(summary: str, sources: list[str]) -> str | None:
-    """A valid citation references one of the retrieved sources. An explicit
-    'not covered' statement is acceptable (no fabrication occurred)."""
-    if "not covered" in summary.lower():
+    """A valid citation references one of the retrieved sources. An answer that
+    flags itself as general knowledge / not covered is also acceptable (it is
+    honestly labelled, not a fabricated manual reference)."""
+    if uses_general_knowledge(summary):
         return None
     if not sources:
         return None  # nothing to cite against
@@ -48,11 +70,16 @@ def check_citation(summary: str, sources: list[str]) -> str | None:
         cl = c.lower()
         if any(cl in s.lower() or s.lower() in cl for s in sources):
             return None
-    return "No cited section matches the retrieved sources."
+    return "No cited section matches the retrieved sources, and the answer is not flagged as general knowledge."
 
 
 def check_grounded_specs(summary: str, chunks: list[dict]) -> str | None:
-    """Every numeric engineering spec in the summary must appear in the context."""
+    """Numeric engineering specs presented as coming from the manual must appear
+    in the retrieved context. If the answer flags that it draws on general
+    knowledge, its specs are allowed — the assistant may legitimately supply
+    generator/engine specs the manual does not contain."""
+    if uses_general_knowledge(summary):
+        return None
     context = " ".join(c.get("text", "") for c in chunks).lower().replace(" ", "")
     unsupported = [
         spec for spec in _SPEC_PATTERN.findall(summary)

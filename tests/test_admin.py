@@ -292,3 +292,44 @@ def test_uncertain_pagination_fifo(client_manager, uncertain_file):
     items = r.json()
     assert len(items) == 1
     assert items[0]["id"] == "unc-2"  # FIFO order: offset 1 → second item
+
+
+# ── RAG store clear endpoint ──────────────────────────────────────────────────
+
+def test_clear_rag_requires_manager_role():
+    mock_artifacts = (None, None, None, None, {"model_name": "test", "clf_hash": "aa", "reg_hash": "bb"})
+    api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_ENGINEER
+    with patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts):
+        with TestClient(api_main.app) as c:
+            r = c.post("/admin/rag/clear")
+    api_main.app.dependency_overrides.clear()
+    assert r.status_code == 403
+
+
+def test_clear_rag_missing_store_returns_404(client_manager, tmp_path):
+    missing = tmp_path / "no_store"
+    with patch.dict(os.environ, {"RAG_STORE_DIR": str(missing)}):
+        r = client_manager.post("/admin/rag/clear")
+    assert r.status_code == 404
+
+
+def test_clear_rag_success_wipes_store_and_cache(client_manager, tmp_path):
+    store_dir = tmp_path / "rag_store"
+    store_dir.mkdir()
+    audit = tmp_path / "audit.jsonl"
+    # Seed in-memory handles to prove the endpoint drops them.
+    api_main._artifacts["store"] = object()
+    api_main._artifacts["fault_map"] = {"Fuel": ["x"]}
+    with patch.dict(os.environ, {"RAG_STORE_DIR": str(store_dir)}), \
+         patch("src.rag.ingest.clear_chroma_store", return_value=42) as mock_clear, \
+         patch("src.integration.supervisor.reset_rag_cache") as mock_reset, \
+         patch.object(api_main, "_AUDIT_PATH", audit):
+        r = client_manager.post("/admin/rag/clear")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "cleared"
+    assert body["chunks_removed"] == 42
+    mock_clear.assert_called_once()
+    mock_reset.assert_called_once()
+    assert "store" not in api_main._artifacts
+    assert "fault_map" not in api_main._artifacts

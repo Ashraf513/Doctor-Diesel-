@@ -141,6 +141,49 @@ class AskResponse(BaseModel):
     )
 
 
+# ── Agentic assistant schemas ─────────────────────────────────────────────────
+
+class AgentAskResponse(BaseModel):
+    answer: str = Field(description="The agent's final grounded answer")
+    sources: list[str] = Field(
+        default_factory=list,
+        description="Manual section titles surfaced by the tools during the run",
+    )
+    tools_used: list[str] = Field(
+        default_factory=list,
+        description="Ordered list of tools the model chose to call (the agentic trace)",
+    )
+
+
+# ── Voice I/O schemas ─────────────────────────────────────────────────────────
+
+class TranscriptionResponse(BaseModel):
+    text: str = Field(description="Transcript of the uploaded audio (Whisper)")
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(
+        ...,
+        min_length=1,
+        max_length=4000,
+        description="Text to synthesize into speech",
+    )
+    voice: str | None = Field(
+        default=None,
+        description="Optional TTS voice override (e.g. alloy, echo, nova); defaults to TTS_VOICE",
+    )
+
+
+class VoiceAskResponse(AskResponse):
+    """The /ask answer plus the spoken question and (optional) spoken answer."""
+    question: str = Field(description="Transcript of the spoken question")
+    audio_base64: str | None = Field(
+        default=None,
+        description="Base64-encoded MP3 of the spoken answer (null if TTS was not requested or failed)",
+    )
+    audio_format: str = Field(default="mp3", description="Container of audio_base64")
+
+
 # ── Batch predict schemas ─────────────────────────────────────────────────────
 
 class BatchFeatureVector(BaseModel):

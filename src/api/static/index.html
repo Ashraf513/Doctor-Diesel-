@@ -89,6 +89,41 @@
     }
     .nav-cta:hover { opacity: 0.88; background: linear-gradient(135deg, #4f8ef7, #7c3aed) !important; }
 
+    /* ── Nav auth indicator ── */
+    .nav-auth { display: flex; align-items: center; gap: 8px; margin-left: 8px; }
+    .nav-signin {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface); color: var(--text) !important;
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 14px; font-size: 14px; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .nav-signin:hover { border-color: var(--accent); background: var(--surface2); }
+    .nav-user {
+      display: flex; align-items: center; gap: 7px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 20px; padding: 3px 6px 3px 4px; font-size: 12px;
+    }
+    .nav-user .avatar-sm {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--accent-dim);
+      display: flex; align-items: center; justify-content: center; font-size: 11px;
+    }
+    .nav-user .username { color: var(--text); font-weight: 600; }
+    .nav-user .role-tag {
+      background: var(--accent-dim); color: var(--accent);
+      font-size: 9px; font-weight: 800; letter-spacing: 0.05em;
+      text-transform: uppercase; padding: 2px 7px; border-radius: 10px;
+    }
+    .nav-user .role-manager { background: #3b1500; color: #fb923c; }
+    .nav-signout {
+      background: none; border: none; color: var(--text-dim);
+      font-size: 13px; cursor: pointer; padding: 2px 4px;
+      transition: color 0.15s;
+    }
+    .nav-signout:hover { color: var(--red); }
+
     /* ── Hero ── */
     #hero {
       min-height: 100vh;
@@ -838,6 +873,10 @@
     <a href="#diagnose">How It Works</a>
     <a href="/static/eval_report.html" target="_blank">Eval Report</a>
     <a href="#diagnose" class="nav-cta">Launch Diagnosis →</a>
+    <div class="nav-auth" id="nav-auth">
+      <!-- Rendered by updateNavAuth(): a Sign In button when logged out,
+           or a username + role pill with Sign Out when authenticated. -->
+    </div>
   </div>
 </nav>
 
@@ -1119,13 +1158,57 @@ async function doLogin() {
   }
 }
 
-function onLoginSuccess() {
+async function onLoginSuccess() {
+  // Verify the token against the server and take the role from /auth/me as the
+  // authoritative source — never trust a role value the client could tamper with.
+  try {
+    const resp = await fetch('/auth/me', { headers: authHeaders() });
+    if (resp.ok) {
+      const me = await resp.json();
+      currentUser = { username: me.username, role: me.role };
+    } else if (resp.status === 401) {
+      doLogout();
+      return;
+    }
+  } catch {
+    // Network hiccup — fall back to the role returned by /auth/login.
+  }
+
   loginView.classList.add('hidden');
   chatView.classList.remove('hidden');
   document.getElementById('header-username').textContent = currentUser.username;
   document.getElementById('header-role').textContent     = currentUser.role;
   inputBar.classList.remove('hidden');
+  updateNavAuth();
   runIntro();
+}
+
+// Render the nav auth indicator from the current session state so the user's
+// identity and role are visible at the top of the page, not only inside the chat.
+function updateNavAuth() {
+  const el = document.getElementById('nav-auth');
+  if (!el) return;
+  if (authToken && currentUser) {
+    const roleCls = currentUser.role === 'manager' ? 'role-tag role-manager' : 'role-tag';
+    el.innerHTML =
+      `<div class="nav-user">
+         <div class="avatar-sm">👤</div>
+         <span class="username">${escHtml(currentUser.username)}</span>
+         <span class="${roleCls}">${escHtml(currentUser.role)}</span>
+       </div>
+       <button class="nav-signout" title="Sign out" onclick="doLogout()">Sign out</button>`;
+  } else {
+    el.innerHTML = `<a class="nav-signin" onclick="goToLogin()">🔒 Sign In</a>`;
+  }
+}
+
+// Send the visitor to the login panel (used by the nav Sign In control).
+function goToLogin() {
+  document.getElementById('diagnose').scrollIntoView({ behavior: 'smooth' });
+  if (!authToken) {
+    switchTab('signin');
+    setTimeout(() => document.getElementById('login-username').focus(), 400);
+  }
 }
 
 function doLogout() {
@@ -1150,6 +1233,7 @@ function doLogout() {
   inputBar.classList.add('hidden');
   chatView.classList.add('hidden');
   loginView.classList.remove('hidden');
+  updateNavAuth();
 }
 
 function switchTab(tab) {
@@ -1235,6 +1319,8 @@ userInput.addEventListener('keydown', e => {
 });
 
 function handleSend() {
+  // Hard gate: the chatbot is unusable without an authenticated session.
+  if (!authToken || !currentUser) { doLogout(); return; }
   const text = userInput.value.trim();
   if (!text) return;
   userInput.value = '';
@@ -1790,6 +1876,9 @@ function renderFigures(figures) {
   h += `</div>`;
   return h;
 }
+
+// Render the logged-out nav state on first load so "Sign In" is visible up top.
+updateNavAuth();
 </script>
 </body>
 </html>

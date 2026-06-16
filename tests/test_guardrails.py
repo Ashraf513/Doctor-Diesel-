@@ -40,6 +40,16 @@ def test_check_citation_not_covered_is_accepted():
     assert check_citation("Not covered in retrieved sections.", _SOURCES) is None
 
 
+def test_check_citation_general_knowledge_is_accepted():
+    # An answer that openly draws on general knowledge needs no manual citation.
+    assert check_citation("[General knowledge] Bleed the fuel system before restart.", _SOURCES) is None
+
+
+def test_check_grounded_specs_allowed_when_general_knowledge():
+    # A spec the manual does not contain is fine when flagged as general knowledge.
+    assert check_grounded_specs("[General knowledge] Typical injector torque is 30 Nm.", _CHUNKS) is None
+
+
 def test_check_grounded_specs_supported():
     assert check_grounded_specs("Torque the cap to 50 Nm. [Low Power]", _CHUNKS) is None
 

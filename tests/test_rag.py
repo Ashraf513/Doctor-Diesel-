@@ -97,7 +97,10 @@ def test_build_repair_prompt_requires_safety_first():
 def test_build_repair_prompt_forbids_invention():
     chunks = [{"section_title": "Low Power", "text": "Some text."}]
     prompt = build_repair_prompt("Fuel", 20.0, chunks)
-    assert "Do NOT invent" in prompt
+    # General knowledge is allowed, but only if labelled — never fabricated and
+    # attributed to the manual.
+    assert "Never fabricate" in prompt
+    assert "[General knowledge]" in prompt
 
 
 def test_generate_repair_summary_returns_expected_keys():

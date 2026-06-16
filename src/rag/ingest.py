@@ -207,6 +207,29 @@ def build_chroma_store(
     return collection
 
 
+def clear_chroma_store(
+    store_dir: str,
+    embedding_model: str = "all-MiniLM-L6-v2",
+) -> int:
+    """Delete every document from the perkins_manual collection.
+
+    Returns the number of chunks removed. The (now-empty) collection is kept so a
+    subsequent ``ingest_pdf`` re-populates it without recreating the embedding
+    function. Raises if the store/collection does not exist.
+    """
+    import chromadb
+    from chromadb.utils.embedding_functions import SentenceTransformerEmbeddingFunction
+
+    ef = SentenceTransformerEmbeddingFunction(model_name=embedding_model)
+    client = chromadb.PersistentClient(path=store_dir)
+    collection = client.get_collection(name="perkins_manual", embedding_function=ef)
+    removed = collection.count()
+    if removed:
+        ids = collection.get(include=[])["ids"]
+        collection.delete(ids=ids)
+    return removed
+
+
 def load_chroma_store(
     store_dir: str,
     embedding_model: str = "all-MiniLM-L6-v2",

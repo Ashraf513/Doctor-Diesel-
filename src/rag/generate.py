@@ -14,6 +14,39 @@ import os
 
 logger = logging.getLogger("diesel_pdm.rag.generate")
 
+# Fallback manual name when a chunk's metadata has no explicit source. The real
+# source travels with each chunk (set at ingest time), so this is only used for
+# chunks built without it (e.g. some tests).
+_DEFAULT_MANUAL = "Perkins 1104E/1106E Troubleshooting Manual"
+
+
+def _format_chunks(chunks: list[dict]) -> str:
+    """Render retrieved chunks with their manual name + exact section, so the
+    model can cite the precise source of every grounded statement."""
+    return "\n\n".join(
+        f"[Manual: {c.get('source') or _DEFAULT_MANUAL} | "
+        f"Section: {c.get('section_title', 'Unknown')}]\n{c['text']}"
+        for c in chunks
+    )
+
+
+# Shared citation policy. Manual-grounded statements name the manual AND the
+# exact section (credibility); anything the manual does not cover is allowed but
+# must be labelled "[General knowledge]" so it stays distinguishable — we never
+# invent a website or attribute external knowledge to a specific source.
+_CITATION_RULES = """- Lead with any relevant SAFETY WARNINGS.
+- Prefer the retrieved manual sections. When a statement comes from the manual,
+  cite BOTH the manual and the exact section it came from, in brackets, e.g.
+  [Perkins 1104E/1106E Troubleshooting Manual — "Low Power"]. This tells the
+  technician exactly where to verify it.
+- If the manual does not cover something, you MAY add accurate general
+  electrical-generator/engine repair guidance, but prefix that part with
+  "[General knowledge]" so it is clearly distinguished from the manual. Do not
+  attribute general knowledge to a specific website or invent a source URL.
+- Never fabricate a torque spec, part number, or warning and present it as
+  coming from the manual. Any figure not in the sections below must be labelled
+  [General knowledge] or omitted."""
+
 
 def build_repair_prompt(
     fault_type: str,
@@ -21,26 +54,21 @@ def build_repair_prompt(
     chunks: list[dict],
 ) -> str:
     """Construct the grounded-generation prompt from fault context + retrieved chunks."""
-    chunk_text = "\n\n".join(
-        f"[Section: {c.get('section_title', 'Unknown')}]\n{c['text']}"
-        for c in chunks
-    )
-    return f"""You are a diesel engine and generator service assistant.
-Your scope is STRICTLY LIMITED to technical questions about diesel engines,
-generators, and their maintenance or repair.
-- If a request is outside this scope (general conversation, non-technical
-  topics, coding, opinions, anything unrelated to diesel/generator repair),
-  do NOT answer it. Briefly state you can only help with diesel engine and
-  generator technical and repair questions, and stop.
+    chunk_text = _format_chunks(chunks)
+    return f"""You are an electrical generator and diesel engine service assistant
+for field technicians. Your scope is technical questions about electrical
+generators, diesel engines, and their maintenance, operation, and repair.
+- Answer any question within this scope, drawing on your general expertise when
+  needed.
+- Only refuse requests that are clearly OUTSIDE this scope (general chit-chat,
+  opinions, coding, or anything unrelated to generators/engines and fixing them).
+  For those, briefly say you can only help with electrical generator and engine
+  repair questions, and stop.
 
 A fault has been detected: {fault_type} at {severity:.1f}% severity.
 
-Use ONLY the manual sections below to provide repair guidance.
-- Lead with any relevant SAFETY WARNINGS from the manual.
-- List the repair steps exactly as described in the retrieved sections.
-- Cite the section title in brackets after each step, e.g. [Low Power].
-- If the manual does not cover a step, say "Not covered in retrieved sections."
-- Do NOT invent torque specs, procedures, or warnings not in the text below.
+Provide repair guidance, prioritising the manual sections below.
+{_CITATION_RULES}
 
 Retrieved manual sections:
 {chunk_text}
@@ -49,41 +77,35 @@ Provide a concise, safety-first repair summary:"""
 
 
 def build_qa_prompt(question: str, chunks: list[dict]) -> str:
-    """Construct a grounded prompt for an open field question (not fault-triggered).
+    """Construct a prompt for an open field question (not fault-triggered).
 
-    Same cardinal rule as build_repair_prompt: the answer must come ONLY from the
-    retrieved Perkins manual sections. The model may not supplement with general
-    knowledge — if the manual does not cover the question it must say so. This keeps
-    every answer the assistant gives traceable to the source PDF.
+    Scope is electrical generators, diesel engines, and fixing/maintaining them.
+    The retrieved Perkins manual sections are the preferred source and are cited
+    when used; when the manual does not cover the question the model may answer
+    from general electrical-generator/engine repair knowledge, clearly labelled
+    so it stays distinguishable from the manual. Only truly off-topic requests
+    (chit-chat, opinions, coding, unrelated subjects) are refused.
     """
-    chunk_text = "\n\n".join(
-        f"[Section: {c.get('section_title', 'Unknown')}]\n{c['text']}"
-        for c in chunks
-    ) or "(no manual sections matched this question)"
-    return f"""You are a diesel engine and generator service assistant.
-Your scope is STRICTLY LIMITED to technical questions about diesel engines,
-generators, and their maintenance, operation, or repair.
-- If the question is outside this scope (general conversation, non-technical
-  topics, coding, opinions, anything unrelated to diesel/generator repair),
-  do NOT answer it. Briefly reply that you can only help with diesel engine
-  and generator technical and repair questions, and stop.
+    chunk_text = _format_chunks(chunks) or "(no manual sections matched this question)"
+    return f"""You are an electrical generator and diesel engine service assistant
+for field technicians. Your scope is technical questions about electrical
+generators, diesel engines, and their maintenance, operation, and repair.
+- Answer any question within this scope, drawing on your general expertise when
+  needed.
+- Only refuse requests that are clearly OUTSIDE this scope (general chit-chat,
+  opinions, coding, or anything unrelated to generators/engines and fixing them).
+  For those, briefly say you can only help with electrical generator and engine
+  repair questions, and stop.
 
-Answer the question below for a field technician, using ONLY the manual sections
-provided.
-- Lead with any relevant SAFETY WARNINGS from the manual.
-- Use ONLY information found in the retrieved manual sections below.
-- Cite the section title in brackets after each step, e.g. [Low Power].
-- If the retrieved manual sections do not contain the answer, reply exactly:
-  "This is not covered in the retrieved manual sections." and stop.
-- Do NOT use outside knowledge. Do NOT invent torque specs, part numbers,
-  procedures, or warnings that are not present in the text below.
+Answer the question below for a field technician.
+{_CITATION_RULES}
 
 Retrieved manual sections:
 {chunk_text}
 
 Question: {question}
 
-Provide a concise, safety-first answer grounded only in the sections above:"""
+Provide a concise, safety-first answer:"""
 
 
 _DEFAULT_MODEL = "claude-sonnet-4-6"

@@ -9,7 +9,19 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import numpy as np
-from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi import (
+    BackgroundTasks,
+    Body,
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -36,6 +48,7 @@ from src.api.auth import (
     get_current_claims,
     get_current_user,
     hash_password,
+    require_role,
 )
 from src.api.db import create_user, init_db, revoke_jti
 from src.api.config import get_settings
@@ -44,6 +57,7 @@ from src.api.redaction import redact_entry
 
 _settings = get_settings()
 from src.api.schemas import (
+    AgentAskResponse,
     AskRequest,
     AskResponse,
     AsyncJobResponse,
@@ -56,11 +70,14 @@ from src.api.schemas import (
     JobStatusResponse,
     LabelCorrection,
     RefreshRequest,
+    SpeakRequest,
     Token,
+    TranscriptionResponse,
     UncertainSample,
     UserInfo,
     UserLogin,
     UserRegister,
+    VoiceAskResponse,
 )
 from src.data.constants import REPO_ROOT
 from src.integration.supervisor import run_diagnosis
@@ -132,6 +149,9 @@ _fault_counter = Counter(
     ["endpoint", "fault_type"],
 )
 
+# Manager-only dependency (reused across privileged endpoints).
+_manager_only = require_role("manager")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -172,6 +192,22 @@ async def lifespan(app: FastAPI):
             logger.info("Figure store loaded (%d figures).", len(_artifacts["figures_index"]))
         except Exception as exc:
             logger.warning("Figure store not pre-loaded: %s", exc)
+
+    # Agentic tool-calling entry point. Built once and reused; gated behind
+    # AGENT_ENABLED so the app still starts when the agent is off or the LLM /
+    # RAG store are unavailable.
+    if _settings.agent_enabled:
+        if "store" not in _artifacts:
+            logger.warning("AGENT_ENABLED but RAG store not loaded — /agent/ask disabled.")
+        elif not os.environ.get("ANTHROPIC_API_KEY"):
+            logger.warning("AGENT_ENABLED but ANTHROPIC_API_KEY missing — /agent/ask disabled.")
+        else:
+            try:
+                from src.agent.graph import build_agent
+                _artifacts["agent"] = build_agent(_artifacts)
+                logger.info("LangGraph ReAct agent built (/agent/ask enabled).")
+            except Exception as exc:
+                logger.warning("Agent not built: %s", exc)
 
     yield
     _artifacts.clear()
@@ -568,6 +604,24 @@ def ask_endpoint(
     safety-first answer. The prompt is scope-limited to diesel engine / generator
     technical and repair topics; off-topic questions are declined by the model.
     """
+    result = _answer_question(body.question, request, current_user, endpoint="/ask")
+    return AskResponse(**result)
+
+
+def _answer_question(
+    question: str,
+    request: Request,
+    current_user: dict,
+    *,
+    endpoint: str,
+) -> dict:
+    """Shared RAG assistant pipeline: retrieve → generate → audit → attach figures.
+
+    Used by both the text endpoint (/ask) and the voice endpoint (/voice/ask) so a
+    spoken question goes through exactly the same grounding, scope, and guardrails
+    as a typed one. Returns {answer, sources, figures}. Raises HTTPException with
+    the same status codes /ask has always used (503 unconfigured, 502 transient).
+    """
     t0 = time.perf_counter()
     store = _artifacts.get("store")
     if store is None:
@@ -576,34 +630,231 @@ def ask_endpoint(
     from src.rag.retrieve import retrieve
     from src.rag.generate import generate_answer
 
-    chunks = retrieve(body.question, store, k=5)
+    chunks = retrieve(question, store, k=5)
     _rid = getattr(request.state, "request_id", None)
     try:
-        result = generate_answer(body.question, chunks)
+        result = generate_answer(question, chunks)
     except EnvironmentError as exc:
-        logger.error("/ask LLM configuration error rid=%s: %s", _rid, exc)
+        logger.error("%s LLM configuration error rid=%s: %s", endpoint, _rid, exc)
         raise HTTPException(status_code=503, detail="LLM service is not configured. Contact an administrator.")
     except RuntimeError as exc:
-        logger.error("/ask LLM service error rid=%s: %s", _rid, exc)
+        logger.error("%s LLM service error rid=%s: %s", endpoint, _rid, exc)
         raise HTTPException(status_code=502, detail="The assistant is temporarily unavailable. Please retry.")
 
     _append_audit(
         {
             "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "endpoint": "/ask",
+            "endpoint": endpoint,
+            "user_id": current_user["user_id"],
+            "username": current_user["username"],
+            "role": current_user["role"],
+            "question": question[:200],
+            "sources": result["sources"],
+            "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+        },
+        request_id=_rid,
+    )
+    result["figures"] = _match_response_figures(
+        question, [c.get("section_title", "") for c in chunks]
+    )
+    return result
+
+
+@app.post("/agent/ask", response_model=AgentAskResponse, tags=["assistant"])
+@_limiter.limit("20/minute")
+def agent_ask_endpoint(
+    request: Request,
+    body: AskRequest = Body(...),
+    current_user: dict = Depends(get_current_user),
+) -> AgentAskResponse:
+    """Agentic answer: a LangGraph ReAct agent decides which tools to call
+    (search the manual, look up a fault's repair, run a sensor diagnosis) and
+    loops until it can answer. Unlike /ask (a fixed retrieve->generate pipeline),
+    the model drives its own control flow. Gated behind AGENT_ENABLED.
+    """
+    if not _settings.agent_enabled:
+        raise HTTPException(status_code=404, detail="Agent endpoint is disabled (set AGENT_ENABLED=true).")
+    agent = _artifacts.get("agent")
+    if agent is None:
+        raise HTTPException(status_code=503, detail="Agent not available — RAG store or LLM not configured.")
+
+    from src.agent.graph import run_agent
+
+    t0 = time.perf_counter()
+    _rid = getattr(request.state, "request_id", None)
+    try:
+        result = run_agent(agent, body.question)
+    except EnvironmentError as exc:
+        logger.error("/agent/ask LLM configuration error rid=%s: %s", _rid, exc)
+        raise HTTPException(status_code=503, detail="LLM service is not configured. Contact an administrator.")
+    except Exception as exc:  # noqa: BLE001 — any agent/LLM failure is a transient 502
+        logger.error("/agent/ask agent error rid=%s: %s", _rid, exc)
+        raise HTTPException(status_code=502, detail="The assistant is temporarily unavailable. Please retry.")
+
+    _append_audit(
+        {
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "endpoint": "/agent/ask",
             "user_id": current_user["user_id"],
             "username": current_user["username"],
             "role": current_user["role"],
             "question": body.question[:200],
             "sources": result["sources"],
+            "tools_used": result["tools_used"],
             "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
         },
-        request_id=getattr(request.state, "request_id", None),
+        request_id=_rid,
     )
-    result["figures"] = _match_response_figures(
-        body.question, [c.get("section_title", "") for c in chunks]
+    return AgentAskResponse(**result)
+
+
+# ── Voice I/O endpoints (speech-to-text + text-to-speech) ─────────────────────
+
+async def _read_upload(audio: UploadFile) -> bytes:
+    """Read an uploaded audio file, mapping audio.py's errors to HTTP codes."""
+    from src.api.audio import MAX_AUDIO_BYTES
+
+    data = await audio.read()
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="Audio file too large (limit 25 MB).")
+    return data
+
+
+@app.post("/voice/transcribe", response_model=TranscriptionResponse, tags=["assistant"])
+@_limiter.limit("20/minute")
+async def voice_transcribe(
+    request: Request,
+    audio: UploadFile = File(..., description="Spoken audio (wav/mp3/m4a/webm/…)"),
+    current_user: dict = Depends(get_current_user),
+) -> TranscriptionResponse:
+    """Speech-to-text: upload spoken audio, get the transcript back (Whisper)."""
+    from src.api.audio import transcribe_audio
+
+    data = await _read_upload(audio)
+    try:
+        text = transcribe_audio(data, filename=audio.filename or "audio.wav")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except EnvironmentError as exc:
+        logger.error("/voice/transcribe not configured: %s", exc)
+        raise HTTPException(status_code=503, detail="Voice features are not enabled. Contact an administrator.")
+    except RuntimeError as exc:
+        logger.error("/voice/transcribe failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Transcription is temporarily unavailable. Please retry.")
+    return TranscriptionResponse(text=text)
+
+
+@app.post("/speak", tags=["assistant"])
+@_limiter.limit("20/minute")
+def speak_endpoint(
+    request: Request,
+    body: SpeakRequest = Body(...),
+    current_user: dict = Depends(get_current_user),
+) -> Response:
+    """Text-to-speech: turn text into spoken MP3 audio (returned as audio/mpeg)."""
+    from src.api.audio import synthesize_speech
+
+    try:
+        audio_bytes = synthesize_speech(body.text, voice=body.voice)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except EnvironmentError as exc:
+        logger.error("/speak not configured: %s", exc)
+        raise HTTPException(status_code=503, detail="Voice features are not enabled. Contact an administrator.")
+    except RuntimeError as exc:
+        logger.error("/speak failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Speech synthesis is temporarily unavailable. Please retry.")
+    return Response(content=audio_bytes, media_type="audio/mpeg")
+
+
+@app.post("/voice/ask", response_model=VoiceAskResponse, tags=["assistant"])
+@_limiter.limit("20/minute")
+async def voice_ask(
+    request: Request,
+    audio: UploadFile = File(..., description="Spoken question (wav/mp3/m4a/webm/…)"),
+    speak: bool = Form(True, description="Also synthesize the answer to speech"),
+    current_user: dict = Depends(get_current_user),
+) -> VoiceAskResponse:
+    """Full voice loop: speak a question → grounded answer (+ optional spoken reply).
+
+    The audio is transcribed (Whisper), the transcript runs through the very same
+    RAG assistant pipeline as /ask, and — unless speak=false — the answer is read
+    back as MP3, returned base64-encoded in `audio_base64`. If TTS fails, the text
+    answer is still returned (audio_base64 stays null), so voice output never takes
+    the answer down.
+    """
+    import base64
+
+    from src.api.audio import synthesize_speech, transcribe_audio
+
+    data = await _read_upload(audio)
+    try:
+        question = transcribe_audio(data, filename=audio.filename or "audio.wav")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except EnvironmentError as exc:
+        logger.error("/voice/ask not configured: %s", exc)
+        raise HTTPException(status_code=503, detail="Voice features are not enabled. Contact an administrator.")
+    except RuntimeError as exc:
+        logger.error("/voice/ask transcription failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Transcription is temporarily unavailable. Please retry.")
+
+    result = _answer_question(question, request, current_user, endpoint="/voice/ask")
+
+    audio_b64: str | None = None
+    if speak:
+        try:
+            spoken = synthesize_speech(result["answer"])
+            audio_b64 = base64.b64encode(spoken).decode("ascii")
+        except Exception as exc:  # noqa: BLE001 — TTS is best-effort, never fatal
+            logger.warning("/voice/ask TTS failed (returning text only): %s", exc)
+
+    return VoiceAskResponse(question=question, audio_base64=audio_b64, **result)
+
+
+# ── RAG store management ──────────────────────────────────────────────────────
+
+@app.post("/admin/rag/clear", tags=["admin"])
+def clear_rag_store(
+    request: Request,
+    current_user: dict = Depends(_manager_only),
+) -> dict:
+    """Wipe the RAG vector store (manager only).
+
+    Deletes every chunk from the Perkins manual collection and drops the
+    in-memory store handle so /ask and /diagnose stop serving stale results.
+    Rebuild afterwards with: `python -m src.rag.ingest`.
+    """
+    store_dir = os.environ.get("RAG_STORE_DIR", str(REPO_ROOT / "rag_store"))
+    rid = getattr(request.state, "request_id", None)
+    if not Path(store_dir).exists():
+        raise HTTPException(status_code=404, detail="RAG store not found — nothing to clear.")
+    try:
+        from src.rag.ingest import clear_chroma_store
+        removed = clear_chroma_store(store_dir)
+    except Exception as exc:
+        logger.error("RAG clear failed rid=%s: %s", rid, exc)
+        raise HTTPException(status_code=500, detail="Could not clear the RAG store.")
+
+    # Drop in-memory handles so the running server reflects the empty store.
+    _artifacts.pop("store", None)
+    _artifacts.pop("fault_map", None)
+    from src.integration.supervisor import reset_rag_cache
+    reset_rag_cache()
+
+    _append_audit(
+        {
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "endpoint": "/admin/rag/clear",
+            "user_id": current_user["user_id"],
+            "username": current_user["username"],
+            "role": current_user["role"],
+            "chunks_removed": removed,
+        },
+        request_id=rid,
     )
-    return AskResponse(**result)
+    logger.info("RAG store cleared (%d chunks) by user=%s rid=%s", removed, current_user["username"], rid)
+    return {"status": "cleared", "chunks_removed": removed, "store_dir": store_dir}
 
 
 # ── Feedback endpoint ─────────────────────────────────────────────────────────

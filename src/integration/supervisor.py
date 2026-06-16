@@ -48,6 +48,17 @@ def _get_ml_artifacts() -> dict:
     return _ml_cache
 
 
+def reset_rag_cache() -> None:
+    """Invalidate the cached RAG store + fault map.
+
+    Call after the on-disk store changes (e.g. clear or re-ingest) so the next
+    diagnosis reloads fresh state instead of serving the stale handle.
+    """
+    global _rag_cache
+    with _rag_lock:
+        _rag_cache = None
+
+
 def _get_rag_artifacts(store_dir: str, map_path: str) -> dict:
     global _rag_cache
     with _rag_lock:
