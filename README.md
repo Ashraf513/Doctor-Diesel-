@@ -162,6 +162,47 @@ Response:
 }
 ```
 
+### `POST /agent/ask`  *(set `AGENT_ENABLED=true`)*
+
+Agentic alternative to `/ask`. A **LangGraph ReAct agent** decides which tools to
+call — `search_manual`, `lookup_fault_repair`, `diagnose_from_sensors`,
+`assess_urgency` — and loops until it can answer. Unlike `/diagnose` (a fixed
+`ml → rag` workflow), the model drives its own control flow.
+
+```json
+{ "question": "the engine cranks but won't start — where do I begin?" }
+```
+
+Response includes the answer, the manual sections surfaced, and the agentic trace:
+```json
+{ "answer": "...", "sources": ["Engine Cranks but Will Not Start"], "tools_used": ["search_manual"] }
+```
+
+---
+
+## MCP server
+
+The same agent tools are exposed over the **Model Context Protocol** (stdio) so
+Claude Desktop / Cursor / Claude Code can call them directly:
+
+```bash
+python -m src.mcp.server
+```
+
+Register in `claude_desktop_config.json`:
+```json
+{
+  "mcpServers": {
+    "doctor-diesel": {
+      "command": "python",
+      "args": ["-m", "src.mcp.server"],
+      "cwd": "/path/to/Doctor-Diesel--main",
+      "env": { "ANTHROPIC_API_KEY": "sk-...", "PYTHONPATH": "/path/to/Doctor-Diesel--main" }
+    }
+  }
+}
+```
+
 ---
 
 ## Layer boundaries

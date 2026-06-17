@@ -81,6 +81,7 @@ class DiagnosisState(TypedDict):
     repair_summary: str
     sources: list[str]
     retrieved_chunks: list  # top-3 chunk dicts surfaced to API callers
+    structured: dict | None  # typed repair (None unless structured output enabled)
     error: str
 
 
@@ -155,6 +156,7 @@ def rag_node(state: DiagnosisState) -> DiagnosisState:
         "repair_summary": result["repair_summary"],
         "sources": result["sources"],
         "retrieved_chunks": top3,
+        "structured": result.get("structured"),
     }
 
 
@@ -225,4 +227,5 @@ def run_diagnosis(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
         "repair_summary": final_state["repair_summary"],
         "sources": final_state["sources"],
         "retrieved_chunks": final_state.get("retrieved_chunks", []),
+        "structured": final_state.get("structured"),
     }

@@ -133,6 +133,7 @@ def diagnose(raw_row: np.ndarray, artifacts: dict | None = None) -> dict:
         "urgency": urgency,
         "repair_summary": rag_result["repair_summary"],
         "sources": rag_result["sources"],
+        "structured": rag_result.get("structured"),
         "retrieved_chunks": [
             {
                 "section_title": c["section_title"],

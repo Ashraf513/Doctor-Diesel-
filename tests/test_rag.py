@@ -188,6 +188,37 @@ def test_generate_raises_when_all_providers_fail():
                 generate_repair_summary("Fuel", 20.0, _CHUNKS)
 
 
+def test_generate_raises_environmenterror_when_all_credentials_rejected():
+    """A rejected/expired key is a config error → EnvironmentError, not a 502 RuntimeError.
+
+    Regression: an invalid ANTHROPIC_API_KEY used to surface as the misleading
+    "temporarily unavailable — please retry" 502. It must now map to the
+    "contact an administrator" 503 path (EnvironmentError) instead.
+    """
+    from src.rag.generate import generate_repair_summary
+
+    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "OPENAI_API_KEY": "b"}):
+        with (
+            patch("src.rag.generate._generate_with_anthropic", side_effect=EnvironmentError("rejected")),
+            patch("src.rag.generate._generate_with_openai", side_effect=EnvironmentError("rejected")),
+        ):
+            with pytest.raises(EnvironmentError, match="rejected their credentials"):
+                generate_repair_summary("Fuel", 20.0, _CHUNKS)
+
+
+def test_generate_raises_runtimeerror_when_any_failure_is_transient():
+    """A mix of config + transient failure stays a RuntimeError (502, retryable)."""
+    from src.rag.generate import generate_repair_summary
+
+    with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "OPENAI_API_KEY": "b"}):
+        with (
+            patch("src.rag.generate._generate_with_anthropic", side_effect=EnvironmentError("rejected")),
+            patch("src.rag.generate._generate_with_openai", side_effect=RuntimeError("rate limit")),
+        ):
+            with pytest.raises(RuntimeError, match="All LLM providers failed"):
+                generate_repair_summary("Fuel", 20.0, _CHUNKS)
+
+
 def test_generate_answer_falls_back_to_openai():
     with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "OPENAI_API_KEY": "b"}):
         with (

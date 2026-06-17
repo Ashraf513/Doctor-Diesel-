@@ -43,12 +43,12 @@ class UserRegister(BaseModel):
     Any `role` sent by a client is ignored.
     """
     username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
-    password: str = Field(min_length=12)
+    password: str = Field(min_length=8)
 
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
-    password: str = Field(min_length=12)
+    password: str = Field(min_length=8)
     role: Literal["operator", "engineer", "manager"]
 
 
@@ -104,10 +104,26 @@ class FigureRef(BaseModel):
     )
 
 
+class StructuredRepairStep(BaseModel):
+    text: str = Field(description="A single repair step")
+    citation: str = Field(default="", description="Manual section the step is grounded in, or 'General knowledge'")
+
+
+class StructuredRepair(BaseModel):
+    """Typed form of the repair summary (populated when STRUCTURED_OUTPUT_ENABLED=true)."""
+    safety_warnings: list[str] = Field(default_factory=list)
+    steps: list[StructuredRepairStep] = Field(default_factory=list)
+    general_knowledge_notes: list[str] = Field(default_factory=list)
+
+
 class DiagnosisResult(FaultPrediction):
     urgency: str
     repair_summary: str
     sources: list[str]
+    structured: Optional[StructuredRepair] = Field(
+        default=None,
+        description="Typed repair summary; present only when structured output is enabled",
+    )
     retrieved_chunks: list[RetrievedChunk] = Field(
         default_factory=list,
         description="Top-3 manual sections that grounded the repair summary",

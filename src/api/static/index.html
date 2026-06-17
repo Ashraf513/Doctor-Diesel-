@@ -25,7 +25,7 @@
       --user-bubble: #1e3a6e;
     }
 
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: 76px; }
 
     body {
       background: var(--bg);
@@ -33,7 +33,33 @@
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       font-size: 15px;
       line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
+
+    /* ── Global polish: scrollbar, selection, keyboard focus ── */
+    * { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border); border-radius: 8px;
+      border: 2px solid var(--bg);
+    }
+    ::-webkit-scrollbar-thumb:hover { background: #3a4160; }
+
+    ::selection { background: rgba(79,142,247,0.32); color: #fff; }
+
+    /* A single, consistent keyboard-focus ring across every interactive element.
+       Mouse clicks don't trigger :focus-visible, so this stays invisible for
+       pointer users while giving keyboard users a clear, accessible indicator. */
+    a:focus-visible, button:focus-visible,
+    input:focus-visible, select:focus-visible,
+    textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+    a, button, summary { -webkit-tap-highlight-color: transparent; }
 
     /* ── Nav ── */
     nav {
@@ -89,6 +115,32 @@
     }
     .nav-cta:hover { opacity: 0.88; background: linear-gradient(135deg, #4f8ef7, #7c3aed) !important; }
 
+    /* Active section highlight (scrollspy) */
+    .nav-links a.active:not(.nav-cta) { color: var(--text); background: var(--surface); }
+
+    /* Hamburger toggle — hidden on desktop, shown at ≤780px */
+    .nav-toggle {
+      display: none;
+      margin-left: auto;
+      width: 38px; height: 38px;
+      flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      cursor: pointer;
+      padding: 0;
+    }
+    .nav-toggle span {
+      display: block; width: 17px; height: 2px; border-radius: 2px;
+      background: var(--text);
+      transition: transform 0.22s ease, opacity 0.18s ease;
+    }
+    nav.open .nav-toggle span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+    nav.open .nav-toggle span:nth-child(2) { opacity: 0; }
+    nav.open .nav-toggle span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
     /* ── Nav auth indicator ── */
     .nav-auth { display: flex; align-items: center; gap: 8px; margin-left: 8px; }
     .nav-signin {
@@ -96,6 +148,7 @@
       background: var(--surface); color: var(--text) !important;
       border: 1px solid var(--border); border-radius: 8px;
       padding: 6px 14px; font-size: 14px; font-weight: 600;
+      font-family: inherit; line-height: 1;
       cursor: pointer; text-decoration: none;
       transition: border-color 0.15s, background 0.15s;
     }
@@ -161,6 +214,18 @@
       z-index: 1;
       max-width: 780px;
     }
+    /* Gentle staggered entrance — disabled under prefers-reduced-motion below. */
+    @keyframes heroIn {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: none; }
+    }
+    .hero-content > * { animation: heroIn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+    .hero-badge     { animation-delay: 0.05s; }
+    .hero-title     { animation-delay: 0.12s; }
+    .hero-subtitle  { animation-delay: 0.19s; }
+    .hero-desc      { animation-delay: 0.26s; }
+    .hero-cta-group { animation-delay: 0.33s; }
+    .stats-strip    { animation-delay: 0.42s; }
     .hero-badge {
       display: inline-flex;
       align-items: center;
@@ -480,6 +545,19 @@
     }
     .form-group input:focus,
     .form-group select:focus { border-color: var(--accent); }
+
+    /* Password reveal toggle */
+    .pw-wrap { position: relative; }
+    .pw-wrap input { width: 100%; padding-right: 42px; }
+    .pw-toggle {
+      position: absolute; top: 50%; right: 6px;
+      transform: translateY(-50%);
+      background: none; border: none;
+      color: var(--text-dim); cursor: pointer;
+      font-size: 15px; line-height: 1; padding: 5px;
+      border-radius: 6px;
+    }
+    .pw-toggle:hover { color: var(--text); }
 
     #login-error {
       font-size: 12px; color: var(--red);
@@ -845,18 +923,83 @@
       font-size: 13px;
     }
     .footer-brand-name { font-size: 14px; font-weight: 700; }
+    .footer-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .footer-links a {
+      color: var(--text-dim); text-decoration: none; font-size: 13px;
+      padding: 5px 10px; border-radius: 7px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .footer-links a:hover { color: var(--text); background: var(--surface); }
     .footer-meta { font-size: 12px; color: var(--text-dim); }
 
     /* ── Responsive ── */
+    @media (max-width: 980px) {
+      nav { padding: 0 24px; }
+      section { padding: 76px 28px; }
+    }
     @media (max-width: 780px) {
-      nav { padding: 0 20px; }
-      .nav-links a:not(.nav-cta) { display: none; }
+      nav { padding: 0 18px; }
+      .nav-toggle { display: flex; }
+      .nav-links {
+        position: absolute;
+        top: 100%; left: 0; right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        margin-left: 0;
+        padding: 12px 18px 18px;
+        background: rgba(15, 17, 23, 0.97);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border);
+        box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+        opacity: 0;
+        transform: translateY(-8px);
+        pointer-events: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+      nav.open .nav-links { opacity: 1; transform: none; pointer-events: auto; }
+      .nav-links a { padding: 11px 12px; font-size: 15px; border-radius: 8px; }
+      .nav-cta { margin-left: 0; text-align: center; }
+      .nav-auth { margin-left: 0; margin-top: 6px; }
       section { padding: 60px 20px; }
-      .pipeline-grid { grid-template-columns: 1fr; }
+      .pipeline-grid { grid-template-columns: 1fr; gap: 12px; }
       .pipeline-arrow { display: none; }
-      .rag-highlight { grid-template-columns: 1fr; }
-      .stats-strip { gap: 28px; }
+      .rag-highlight { grid-template-columns: 1fr; padding: 26px 22px; gap: 24px; }
+      .stats-strip { gap: 28px 36px; margin-top: 44px; }
+      #chatbot-card { height: min(640px, 78vh); min-height: 480px; }
+      .sensor-grid { grid-template-columns: repeat(4, 1fr); }
       #page-footer { padding: 24px 20px; flex-direction: column; align-items: flex-start; }
+    }
+    @media (max-width: 480px) {
+      nav { padding: 0 14px; height: 56px; }
+      .nav-logo { font-size: 14px; }
+      .nav-cta { padding: 6px 12px; }
+      section { padding: 52px 16px; }
+      .hero-cta-group { flex-direction: column; }
+      .hero-cta-group .btn-cta { width: 100%; justify-content: center; }
+      .stats-strip { gap: 22px 30px; }
+      .stat-num { font-size: 26px; }
+      .rag-highlight { padding: 22px 18px; }
+      .sensor-grid { grid-template-columns: repeat(3, 1fr); }
+      .msg { max-width: 100%; }
+      .bubble { max-width: 78vw; }
+      .sev-bar { width: 100%; max-width: 220px; }
+    }
+
+    /* Respect the OS "reduce motion" preference: no parallax-style transforms,
+       no looping animations, near-instant transitions. */
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+      .btn-cta.primary:hover,
+      .pipeline-card:hover,
+      .metric-card:hover { transform: none; }
     }
   </style>
 </head>
@@ -868,10 +1011,15 @@
     <div class="nav-logo-icon">⚙️</div>
     Doctor-Diesel
   </a>
-  <div class="nav-links">
+  <button type="button" class="nav-toggle" id="nav-toggle"
+          aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="nav-links"
+          onclick="toggleNav()">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="nav-links" id="nav-links">
     <a href="#about">About</a>
     <a href="#diagnose">How It Works</a>
-    <a href="/static/eval_report.html" target="_blank">Eval Report</a>
+    <a href="/static/eval_report.html" target="_blank" rel="noopener">Eval Report</a>
     <a href="#diagnose" class="nav-cta">Launch Diagnosis →</a>
     <div class="nav-auth" id="nav-auth">
       <!-- Rendered by updateNavAuth(): a Sign In button when logged out,
@@ -1028,7 +1176,10 @@
             </div>
             <div class="form-group">
               <label for="login-password">Password</label>
-              <input type="password" id="login-password" placeholder="Enter your password" autocomplete="current-password" />
+              <div class="pw-wrap">
+                <input type="password" id="login-password" placeholder="Enter your password" autocomplete="current-password" />
+                <button type="button" class="pw-toggle" aria-label="Show password" onclick="togglePw('login-password', this)">👁</button>
+              </div>
             </div>
             <div id="login-error"></div>
             <button class="btn-login" id="login-btn" onclick="doLogin()">Sign In</button>
@@ -1043,11 +1194,17 @@
             </div>
             <div class="form-group">
               <label for="reg-password">Password</label>
-              <input type="password" id="reg-password" placeholder="At least 12 characters" autocomplete="new-password" />
+              <div class="pw-wrap">
+                <input type="password" id="reg-password" placeholder="At least 12 characters" autocomplete="new-password" />
+                <button type="button" class="pw-toggle" aria-label="Show password" onclick="togglePw('reg-password', this)">👁</button>
+              </div>
             </div>
             <div class="form-group">
               <label for="reg-confirm">Confirm Password</label>
-              <input type="password" id="reg-confirm" placeholder="Repeat your password" autocomplete="new-password" />
+              <div class="pw-wrap">
+                <input type="password" id="reg-confirm" placeholder="Repeat your password" autocomplete="new-password" />
+                <button type="button" class="pw-toggle" aria-label="Show password" onclick="togglePw('reg-confirm', this)">👁</button>
+              </div>
             </div>
             <div id="reg-error"></div>
             <button class="btn-login" id="reg-btn" onclick="doRegister()">Create Account</button>
@@ -1076,15 +1233,16 @@
           </div>
         </div>
 
-        <div id="chat"></div>
+        <div id="chat" role="log" aria-live="polite" aria-label="Conversation"></div>
 
         <div id="input-bar" class="hidden">
           <textarea
             id="user-input"
             rows="1"
+            aria-label="Message the diagnosis assistant"
             placeholder="Ask a question, or paste 84 sensor values as [0.97, 0.98, …]"
           ></textarea>
-          <button id="send-btn" title="Send" onclick="handleSend()">&#9658;</button>
+          <button id="send-btn" title="Send" aria-label="Send message" onclick="handleSend()">&#9658;</button>
         </div>
       </div>
 
@@ -1098,6 +1256,11 @@
     <div class="footer-brand-icon">⚙️</div>
     <span class="footer-brand-name">Doctor-Diesel</span>
   </div>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="#about">About</a>
+    <a href="#diagnose">How It Works</a>
+    <a href="/static/eval_report.html" target="_blank" rel="noopener">Eval Report</a>
+  </nav>
   <div class="footer-meta">SE Factory · Project 8 · Diesel Predictive Maintenance · Ashraf Bou Hamdan</div>
 </footer>
 
@@ -1198,7 +1361,7 @@ function updateNavAuth() {
        </div>
        <button class="nav-signout" title="Sign out" onclick="doLogout()">Sign out</button>`;
   } else {
-    el.innerHTML = `<a class="nav-signin" onclick="goToLogin()">🔒 Sign In</a>`;
+    el.innerHTML = `<button type="button" class="nav-signin" onclick="goToLogin()">🔒 Sign In</button>`;
   }
 }
 
@@ -1229,11 +1392,26 @@ function doLogout() {
   document.getElementById('reg-error').textContent       = '';
   document.getElementById('reg-btn').disabled            = false;
   document.getElementById('reg-btn').textContent         = 'Create Account';
+  // Re-hide any revealed password fields and reset their toggle icons.
+  document.querySelectorAll('.pw-wrap input').forEach(i => { i.type = 'password'; });
+  document.querySelectorAll('.pw-toggle').forEach(b => {
+    b.textContent = '👁'; b.setAttribute('aria-label', 'Show password');
+  });
   switchTab('signin');
   inputBar.classList.add('hidden');
   chatView.classList.add('hidden');
   loginView.classList.remove('hidden');
   updateNavAuth();
+}
+
+// Reveal / hide a password field, keeping the button's icon and label in sync.
+function togglePw(id, btn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const reveal = el.type === 'password';
+  el.type = reveal ? 'text' : 'password';
+  btn.textContent = reveal ? '🙈' : '👁';
+  btn.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
 }
 
 function switchTab(tab) {
@@ -1876,6 +2054,46 @@ function renderFigures(figures) {
   h += `</div>`;
   return h;
 }
+
+// ── Mobile nav toggle ──────────────────────────────────────────────
+const navEl = document.querySelector('nav');
+function toggleNav() {
+  const open = navEl.classList.toggle('open');
+  document.getElementById('nav-toggle').setAttribute('aria-expanded', String(open));
+}
+function closeNav() {
+  if (!navEl.classList.contains('open')) return;
+  navEl.classList.remove('open');
+  document.getElementById('nav-toggle').setAttribute('aria-expanded', 'false');
+}
+// Close the dropdown after tapping any link, and when clicking outside it.
+document.getElementById('nav-links').addEventListener('click', e => {
+  if (e.target.closest('a')) closeNav();
+});
+document.addEventListener('click', e => {
+  if (navEl.classList.contains('open') && !navEl.contains(e.target)) closeNav();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); });
+
+// ── Scrollspy: highlight the nav link for the section in view ───────
+(function () {
+  const links = [...document.querySelectorAll('.nav-links a[href^="#"]:not(.nav-cta)')];
+  const byId = {};
+  links.forEach(a => { const id = a.getAttribute('href').slice(1); if (id) byId[id] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      links.forEach(l => l.classList.remove('active'));
+      const a = byId[e.target.id];
+      if (a) a.classList.add('active');
+    });
+  }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+  ['hero', 'about', 'diagnose'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) obs.observe(el);
+  });
+})();
 
 // Render the logged-out nav state on first load so "Sign In" is visible up top.
 updateNavAuth();

@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     cohere_api_key: str | None = None
     cohere_rerank_model: str = "rerank-english-v3.0"
     guardrails_strict: bool = False
+    # When true, repair summaries are produced via Anthropic forced tool-calling
+    # and a typed `structured` object is returned alongside the free-text summary
+    # (src/rag/generate.py reads STRUCTURED_OUTPUT_ENABLED directly to stay
+    # independent of the api layer).
+    structured_output_enabled: bool = False
 
     # ── Voice I/O (speech-to-text + text-to-speech via OpenAI) ────────────────
     # OFF by default; needs OPENAI_API_KEY too (see src/api/audio.audio_enabled).

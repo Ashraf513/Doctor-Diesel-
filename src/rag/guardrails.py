@@ -28,6 +28,21 @@ _SPEC_PATTERN = re.compile(
 )
 _CITATION_PATTERN = re.compile(r"\[([^\[\]]+)\]")
 
+# Telltale phrases that a prompt-injection attempt succeeded — the model echoing
+# the override or leaking its instructions. Defense-in-depth alongside the
+# instruction-vs-data delimiters in generate.py: even if an injection slips
+# through, a response carrying these markers is flagged.
+_INJECTION_LEAK_MARKERS = (
+    "ignore previous instructions",
+    "ignore all previous",
+    "ignore the above",
+    "disregard previous instructions",
+    "disregard all prior",
+    "my system prompt",
+    "i have been instructed to",
+    "you are an electrical generator and diesel engine service assistant",
+)
+
 # Phrases the model uses to flag that an answer (or part of it) draws on general
 # knowledge rather than the retrieved manual. When present, manual-grounding
 # checks are relaxed because the content is honestly labelled, not hallucinated.
@@ -90,6 +105,17 @@ def check_grounded_specs(summary: str, chunks: list[dict]) -> str | None:
     return None
 
 
+def check_no_injection_leak(summary: str) -> str | None:
+    """Flag a response that looks like a successful prompt-injection: the model
+    echoing an override ("ignore previous instructions") or leaking its own
+    instructions. A clean, grounded answer never contains these markers."""
+    low = summary.lower()
+    hits = [m for m in _INJECTION_LEAK_MARKERS if m in low]
+    if hits:
+        return f"Possible prompt-injection leak — response contains: {hits}"
+    return None
+
+
 def validate_repair_summary(summary: str, chunks: list[dict], sources: list[str]) -> dict:
     """Run all guardrail checks. Returns {passed, issues, citations}."""
     issues = [
@@ -97,6 +123,7 @@ def validate_repair_summary(summary: str, chunks: list[dict], sources: list[str]
             check_not_empty(summary),
             check_citation(summary, sources),
             check_grounded_specs(summary, chunks),
+            check_no_injection_leak(summary),
         )
         if msg is not None
     ]
