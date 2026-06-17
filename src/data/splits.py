@@ -28,21 +28,31 @@ def make_stratified_splits(
         classes                         — integer array [0,1,2,3] (object dtype)
     """
     X_train, X_temp, yf_train, yf_temp, ys_train, ys_temp = train_test_split(
-        X, y_fault, y_severity,
+        X,
+        y_fault,
+        y_severity,
         test_size=0.30,
         stratify=y_fault,
         random_state=seed,
     )
     X_val, X_test, yf_val, yf_test, ys_val, ys_test = train_test_split(
-        X_temp, yf_temp, ys_temp,
+        X_temp,
+        yf_temp,
+        ys_temp,
         test_size=0.50,
         stratify=yf_temp,
         random_state=seed,
     )
     return (
-        X_train, X_val, X_test,
-        yf_train, yf_val, yf_test,
-        ys_train, ys_val, ys_test,
+        X_train,
+        X_val,
+        X_test,
+        yf_train,
+        yf_val,
+        yf_test,
+        ys_train,
+        ys_val,
+        ys_test,
     )
 
 

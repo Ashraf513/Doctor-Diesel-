@@ -1,36 +1,65 @@
 """Tests for admin endpoints: trends, feedback, uncertain queue, model versioning."""
+
 import json
 import os
-import tempfile
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-import src.api.main as api_main
 import src.api.admin as admin_module
+import src.api.main as api_main
 from src.api.auth import get_current_user
 
 _MOCK_MANAGER = {"user_id": 1, "username": "manager", "role": "manager"}
 _MOCK_ENGINEER = {"user_id": 2, "username": "eng1", "role": "engineer"}
 
 _AUDIT_ENTRIES = [
-    {"timestamp": "2026-06-14T10:00:00Z", "endpoint": "/predict", "user_id": 1,
-     "username": "eng1", "role": "engineer", "fault_type": "Compression",
-     "confidence": 0.95, "severity": 12.5, "latency_ms": 45.0},
-    {"timestamp": "2026-06-14T11:00:00Z", "endpoint": "/predict", "user_id": 1,
-     "username": "eng1", "role": "engineer", "fault_type": "Compression",
-     "confidence": 0.88, "severity": 22.0, "latency_ms": 50.0},
-    {"timestamp": "2026-06-14T12:00:00Z", "endpoint": "/diagnose", "user_id": 1,
-     "username": "eng1", "role": "engineer", "fault_type": "Fuel",
-     "confidence": 0.92, "severity": 8.0, "latency_ms": 310.0},
+    {
+        "timestamp": "2026-06-14T10:00:00Z",
+        "endpoint": "/predict",
+        "user_id": 1,
+        "username": "eng1",
+        "role": "engineer",
+        "fault_type": "Compression",
+        "confidence": 0.95,
+        "severity": 12.5,
+        "latency_ms": 45.0,
+    },
+    {
+        "timestamp": "2026-06-14T11:00:00Z",
+        "endpoint": "/predict",
+        "user_id": 1,
+        "username": "eng1",
+        "role": "engineer",
+        "fault_type": "Compression",
+        "confidence": 0.88,
+        "severity": 22.0,
+        "latency_ms": 50.0,
+    },
+    {
+        "timestamp": "2026-06-14T12:00:00Z",
+        "endpoint": "/diagnose",
+        "user_id": 1,
+        "username": "eng1",
+        "role": "engineer",
+        "fault_type": "Fuel",
+        "confidence": 0.92,
+        "severity": 8.0,
+        "latency_ms": 310.0,
+    },
 ]
 
 
 @pytest.fixture()
 def client_manager(tmp_path):
-    mock_artifacts = (None, None, None, None, {"model_name": "test", "clf_hash": "aabbccdd", "reg_hash": "eeff0011"})
+    mock_artifacts = (
+        None,
+        None,
+        None,
+        None,
+        {"model_name": "test", "clf_hash": "aabbccdd", "reg_hash": "eeff0011"},
+    )
     api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_MANAGER
     with patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts):
         with TestClient(api_main.app) as c:
@@ -48,6 +77,7 @@ def audit_file(tmp_path):
 
 
 # ── Trend endpoint ────────────────────────────────────────────────────────────
+
 
 def test_trends_returns_data_points(client_manager, audit_file):
     with patch.object(admin_module, "_AUDIT_PATH", audit_file):
@@ -86,7 +116,13 @@ def test_trends_missing_audit_returns_empty(client_manager, tmp_path):
 
 
 def test_trends_requires_manager_role():
-    mock_artifacts = (None, None, None, None, {"model_name": "test", "clf_hash": "aa", "reg_hash": "bb"})
+    mock_artifacts = (
+        None,
+        None,
+        None,
+        None,
+        {"model_name": "test", "clf_hash": "aa", "reg_hash": "bb"},
+    )
     api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_ENGINEER
     with patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts):
         with TestClient(api_main.app) as c:
@@ -98,9 +134,30 @@ def test_trends_requires_manager_role():
 # ── Feedback endpoint ─────────────────────────────────────────────────────────
 
 _FEEDBACK_ENTRIES = [
-    {"request_id": "req-1", "user_id": 1, "username": "eng1", "rating": 1, "comment": "great", "timestamp": "2026-06-14T10:00:00Z"},
-    {"request_id": "req-2", "user_id": 1, "username": "eng1", "rating": -1, "comment": "wrong", "timestamp": "2026-06-14T11:00:00Z"},
-    {"request_id": "req-3", "user_id": 1, "username": "eng1", "rating": 1, "comment": "", "timestamp": "2026-06-14T12:00:00Z"},
+    {
+        "request_id": "req-1",
+        "user_id": 1,
+        "username": "eng1",
+        "rating": 1,
+        "comment": "great",
+        "timestamp": "2026-06-14T10:00:00Z",
+    },
+    {
+        "request_id": "req-2",
+        "user_id": 1,
+        "username": "eng1",
+        "rating": -1,
+        "comment": "wrong",
+        "timestamp": "2026-06-14T11:00:00Z",
+    },
+    {
+        "request_id": "req-3",
+        "user_id": 1,
+        "username": "eng1",
+        "rating": 1,
+        "comment": "",
+        "timestamp": "2026-06-14T12:00:00Z",
+    },
 ]
 
 
@@ -136,10 +193,24 @@ def test_feedback_empty_file_returns_null_nps(client_manager, tmp_path):
 # ── Uncertain queue endpoint ──────────────────────────────────────────────────
 
 _UNCERTAIN_ENTRIES = [
-    {"id": "unc-1", "timestamp": "2026-06-14T10:00:00Z", "request_id": "req-1",
-     "predicted_fault": "Fuel", "confidence": 0.55, "severity": 5.0, "corrected_label": None},
-    {"id": "unc-2", "timestamp": "2026-06-14T11:00:00Z", "request_id": "req-2",
-     "predicted_fault": "Intake", "confidence": 0.60, "severity": 3.0, "corrected_label": "Compression"},
+    {
+        "id": "unc-1",
+        "timestamp": "2026-06-14T10:00:00Z",
+        "request_id": "req-1",
+        "predicted_fault": "Fuel",
+        "confidence": 0.55,
+        "severity": 5.0,
+        "corrected_label": None,
+    },
+    {
+        "id": "unc-2",
+        "timestamp": "2026-06-14T11:00:00Z",
+        "request_id": "req-2",
+        "predicted_fault": "Intake",
+        "confidence": 0.60,
+        "severity": 3.0,
+        "corrected_label": "Compression",
+    },
 ]
 
 
@@ -177,13 +248,17 @@ def test_label_uncertain_updates_record(client_manager, uncertain_file):
 
 def test_label_uncertain_invalid_label(client_manager, uncertain_file):
     with patch.object(admin_module, "_UNCERTAIN_PATH", uncertain_file):
-        r = client_manager.post("/admin/uncertain/unc-1/label", json={"corrected_label": "GarbledFault"})
+        r = client_manager.post(
+            "/admin/uncertain/unc-1/label", json={"corrected_label": "GarbledFault"}
+        )
     assert r.status_code == 422
 
 
 def test_label_uncertain_not_found(client_manager, uncertain_file):
     with patch.object(admin_module, "_UNCERTAIN_PATH", uncertain_file):
-        r = client_manager.post("/admin/uncertain/no-such-id/label", json={"corrected_label": "Normal"})
+        r = client_manager.post(
+            "/admin/uncertain/no-such-id/label", json={"corrected_label": "Normal"}
+        )
     assert r.status_code == 404
 
 
@@ -193,8 +268,13 @@ _MANIFEST = {
     "active": "v1",
     "candidate": None,
     "versions": {
-        "v1": {"clf": "xgb_classifier.pkl", "reg": "xgb_regressor.pkl",
-               "trained_at": "2026-06-01", "macro_f1": 1.0, "rmse": 0.256},
+        "v1": {
+            "clf": "xgb_classifier.pkl",
+            "reg": "xgb_regressor.pkl",
+            "trained_at": "2026-06-01",
+            "macro_f1": 1.0,
+            "rmse": 0.256,
+        },
     },
 }
 
@@ -247,6 +327,7 @@ def test_compare_model_versions(client_manager, audit_file):
 
 # ── Pagination ────────────────────────────────────────────────────────────────
 
+
 def test_audit_pagination_first_page(client_manager, audit_file):
     with patch.object(admin_module, "_AUDIT_PATH", audit_file):
         r = client_manager.get("/admin/audit?limit=2&offset=0")
@@ -278,9 +359,9 @@ def test_feedback_pagination_pages_records_but_totals_all(client_manager, feedba
         r = client_manager.get("/admin/feedback?limit=1&offset=0")
     assert r.status_code == 200
     body = r.json()
-    assert body["total"] == 3                 # NPS computed over all records
+    assert body["total"] == 3  # NPS computed over all records
     assert r.headers["X-Total-Count"] == "3"
-    assert len(body["records"]) == 1          # but only one returned
+    assert len(body["records"]) == 1  # but only one returned
     assert body["records"][0]["request_id"] == "req-3"  # newest first
 
 
@@ -296,8 +377,15 @@ def test_uncertain_pagination_fifo(client_manager, uncertain_file):
 
 # ── RAG store clear endpoint ──────────────────────────────────────────────────
 
+
 def test_clear_rag_requires_manager_role():
-    mock_artifacts = (None, None, None, None, {"model_name": "test", "clf_hash": "aa", "reg_hash": "bb"})
+    mock_artifacts = (
+        None,
+        None,
+        None,
+        None,
+        {"model_name": "test", "clf_hash": "aa", "reg_hash": "bb"},
+    )
     api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_ENGINEER
     with patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts):
         with TestClient(api_main.app) as c:
@@ -320,10 +408,12 @@ def test_clear_rag_success_wipes_store_and_cache(client_manager, tmp_path):
     # Seed in-memory handles to prove the endpoint drops them.
     api_main._artifacts["store"] = object()
     api_main._artifacts["fault_map"] = {"Fuel": ["x"]}
-    with patch.dict(os.environ, {"RAG_STORE_DIR": str(store_dir)}), \
-         patch("src.rag.ingest.clear_chroma_store", return_value=42) as mock_clear, \
-         patch("src.integration.supervisor.reset_rag_cache") as mock_reset, \
-         patch.object(api_main, "_AUDIT_PATH", audit):
+    with (
+        patch.dict(os.environ, {"RAG_STORE_DIR": str(store_dir)}),
+        patch("src.rag.ingest.clear_chroma_store", return_value=42) as mock_clear,
+        patch("src.integration.supervisor.reset_rag_cache") as mock_reset,
+        patch.object(api_main, "_AUDIT_PATH", audit),
+    ):
         r = client_manager.post("/admin/rag/clear")
     assert r.status_code == 200
     body = r.json()

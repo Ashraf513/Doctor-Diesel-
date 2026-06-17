@@ -6,6 +6,7 @@ Required env vars:
     JWT_ALGORITHM   — optional, defaults to HS256
     JWT_EXPIRE_HOURS — optional, defaults to 1 (short-lived; use /auth/refresh)
 """
+
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -41,6 +42,7 @@ def _secret() -> str:
 
 # ── Password helpers ──────────────────────────────────────────────────────────
 
+
 def hash_password(plain: str) -> str:
     return _bcrypt.hashpw(plain.encode(), _bcrypt.gensalt()).decode()
 
@@ -50,6 +52,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 # ── Token helpers ─────────────────────────────────────────────────────────────
+
 
 def _create_token(user_id: int, username: str, role: str, token_type: str, expire) -> str:
     payload = {
@@ -125,6 +128,7 @@ def decode_token(token: str, expected_type: str | None = None) -> dict:
 
 # ── FastAPI dependency ────────────────────────────────────────────────────────
 
+
 def get_current_user(token: str = Depends(_oauth2_scheme)) -> dict:
     """FastAPI dependency: validate JWT and confirm user is still active in DB.
 
@@ -149,6 +153,7 @@ def get_current_claims(token: str = Depends(_oauth2_scheme)) -> dict:
 
 def require_role(*roles: str):
     """Dependency factory: raise 403 if the current user's role is not in roles."""
+
     def _check(current_user: dict = Depends(get_current_user)) -> dict:
         if current_user["role"] not in roles:
             raise HTTPException(
@@ -156,10 +161,12 @@ def require_role(*roles: str):
                 detail=f"Role '{current_user['role']}' not permitted. Required: {list(roles)}",
             )
         return current_user
+
     return _check
 
 
 # ── Login helper (used by /auth/login endpoint) ───────────────────────────────
+
 
 def authenticate_user(username: str, password: str) -> dict | None:
     """Return user dict if credentials are valid, else None.

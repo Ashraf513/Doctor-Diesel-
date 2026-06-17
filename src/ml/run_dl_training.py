@@ -3,20 +3,20 @@
 Usage:
     python -m src.ml.run_dl_training
 """
+
 import json
 from pathlib import Path
 
+import joblib
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from sklearn.metrics import f1_score, mean_squared_error, mean_absolute_error
-from torch.utils.data import Dataset, DataLoader
-
-import joblib
+from sklearn.metrics import f1_score, mean_absolute_error, mean_squared_error
+from torch.utils.data import DataLoader, Dataset
 
 from src.data.constants import FAULT_LABEL_MAP, REPO_ROOT
-from src.ml.mlp import FaultMLP, Fault1DCNN
+from src.ml.mlp import Fault1DCNN, FaultMLP
 
 MODELS_DIR = Path(__file__).parent / "models"
 PROCESSED_DIR = REPO_ROOT / "data" / "processed"
@@ -32,6 +32,7 @@ N_FEATURES_REDUCED = 60
 # ---------------------------------------------------------------------------
 # Dataset
 # ---------------------------------------------------------------------------
+
 
 class FaultDataset(Dataset):
     def __init__(self, X: np.ndarray, y_fault: np.ndarray, y_severity: np.ndarray) -> None:
@@ -56,6 +57,7 @@ def build_class_weights(y_train: np.ndarray) -> torch.Tensor:
 # Loss
 # ---------------------------------------------------------------------------
 
+
 class MultiTaskLoss(nn.Module):
     def __init__(self, class_weights: torch.Tensor, reg_weight: float = 0.1) -> None:
         super().__init__()
@@ -76,6 +78,7 @@ class MultiTaskLoss(nn.Module):
 # ---------------------------------------------------------------------------
 # Training loop
 # ---------------------------------------------------------------------------
+
 
 def train_one_epoch(model, loader, optimizer, loss_fn) -> float:
     model.train()
@@ -146,6 +149,7 @@ def train_model(
 # Evaluation
 # ---------------------------------------------------------------------------
 
+
 def evaluate_model(model: nn.Module, test_loader: DataLoader) -> dict:
     model.eval()
     all_preds, all_true, all_sev_pred, all_sev_true = [], [], [], []
@@ -167,13 +171,17 @@ def evaluate_model(model: nn.Module, test_loader: DataLoader) -> dict:
 
     # Fault-only severity (same scope as RF/XGBoost in comparison_table.json)
     fault_mask = all_true != 0
-    sev_rmse = float(np.sqrt(mean_squared_error(all_sev_true[fault_mask], all_sev_pred[fault_mask])))
+    sev_rmse = float(
+        np.sqrt(mean_squared_error(all_sev_true[fault_mask], all_sev_pred[fault_mask]))
+    )
     sev_mae = float(mean_absolute_error(all_sev_true[fault_mask], all_sev_pred[fault_mask]))
 
     class_labels = [f"{k}_{v}" for k, v in sorted(FAULT_LABEL_MAP.items())]
     return {
         "macro_f1": round(float(macro_f1), 4),
-        "per_class_f1": {label: round(float(f1), 4) for label, f1 in zip(class_labels, per_class_f1)},
+        "per_class_f1": {
+            label: round(float(f1), 4) for label, f1 in zip(class_labels, per_class_f1)
+        },
         "severity_rmse_%": round(sev_rmse, 4),
         "severity_mae_%": round(sev_mae, 4),
         "beats_published_baseline": sev_rmse < 0.10,
@@ -183,6 +191,7 @@ def evaluate_model(model: nn.Module, test_loader: DataLoader) -> dict:
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
 
 def main() -> None:
     print(f"Device: {DEVICE}")
@@ -208,11 +217,15 @@ def main() -> None:
     X_test = pipeline.transform(X_test_raw).astype(np.float32)
 
     n_features = X_train.shape[1]
-    print(f"Splits loaded: train={len(X_train)}, val={len(X_val)}, test={len(X_test)}, features={n_features}")
+    print(
+        f"Splits loaded: train={len(X_train)}, val={len(X_val)}, test={len(X_test)}, features={n_features}"
+    )
 
     class_weights = build_class_weights(yf_train.astype(int)).to(DEVICE)
 
-    train_loader = DataLoader(FaultDataset(X_train, yf_train, ys_train), batch_size=64, shuffle=True)
+    train_loader = DataLoader(
+        FaultDataset(X_train, yf_train, ys_train), batch_size=64, shuffle=True
+    )
     val_loader = DataLoader(FaultDataset(X_val, yf_val, ys_val), batch_size=64)
     test_loader = DataLoader(FaultDataset(X_test, yf_test, ys_test), batch_size=64)
 
@@ -225,7 +238,9 @@ def main() -> None:
     train_model(mlp, train_loader, val_loader, mlp_loss, MODELS_DIR / "mlp_best.pt")
     mlp_metrics = evaluate_model(mlp, test_loader)
     results["MLP"] = mlp_metrics
-    print(f"MLP test macro-F1={mlp_metrics['macro_f1']:.4f}  severity_rmse={mlp_metrics['severity_rmse_%']:.4f}%")
+    print(
+        f"MLP test macro-F1={mlp_metrics['macro_f1']:.4f}  severity_rmse={mlp_metrics['severity_rmse_%']:.4f}%"
+    )
 
     # --- 1D-CNN ---
     print("\n=== Training 1D-CNN ===")
@@ -234,7 +249,9 @@ def main() -> None:
     train_model(cnn, train_loader, val_loader, cnn_loss, MODELS_DIR / "cnn_best.pt")
     cnn_metrics = evaluate_model(cnn, test_loader)
     results["1D-CNN"] = cnn_metrics
-    print(f"CNN test macro-F1={cnn_metrics['macro_f1']:.4f}  severity_rmse={cnn_metrics['severity_rmse_%']:.4f}%")
+    print(
+        f"CNN test macro-F1={cnn_metrics['macro_f1']:.4f}  severity_rmse={cnn_metrics['severity_rmse_%']:.4f}%"
+    )
 
     # --- Update comparison_table.json ---
     table_path = MODELS_DIR / "comparison_table.json"
@@ -266,8 +283,10 @@ def main() -> None:
     for name, m in table.items():
         if name.startswith("_"):
             continue
-        print(f"{name:<12} {m['macro_f1']:>10.4f} {m['severity_rmse_%']:>10.4f} {m['severity_mae_%']:>10.4f}")
-    print(f"\nPublished RF baseline RMSE: 0.10% (all-rows scope — see analysis notes)")
+        print(
+            f"{name:<12} {m['macro_f1']:>10.4f} {m['severity_rmse_%']:>10.4f} {m['severity_mae_%']:>10.4f}"
+        )
+    print("\nPublished RF baseline RMSE: 0.10% (all-rows scope — see analysis notes)")
 
 
 if __name__ == "__main__":

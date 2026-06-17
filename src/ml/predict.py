@@ -4,6 +4,7 @@ ML inference module.
 Usage:
     python -m src.ml.predict --row 0
 """
+
 import argparse
 import hashlib
 import json
@@ -22,7 +23,7 @@ PROCESSED_DIR = REPO_ROOT / "data" / "processed"
 # Supported model names → classifier/regressor file stems.
 _MODEL_FILES: dict[str, tuple[str, str]] = {
     "xgboost": ("xgb_classifier.pkl", "xgb_regressor.pkl"),
-    "rf":      ("rf_classifier.pkl",  "rf_regressor.pkl"),
+    "rf": ("rf_classifier.pkl", "rf_regressor.pkl"),
 }
 _DEFAULT_MODEL = "xgboost"
 
@@ -50,9 +51,7 @@ def load_inference_artifacts(model_name: str | None = None) -> tuple:
     """
     resolved = (model_name or os.environ.get("MODEL_NAME", _DEFAULT_MODEL)).lower()
     if resolved not in _MODEL_FILES:
-        raise ValueError(
-            f"Unknown model '{resolved}'. Supported: {list(_MODEL_FILES)}"
-        )
+        raise ValueError(f"Unknown model '{resolved}'. Supported: {list(_MODEL_FILES)}")
     clf_file, reg_file = _MODEL_FILES[resolved]
     pipeline = load_pipeline(str(PROCESSED_DIR / "feature_pipeline.pkl"))
     clf = joblib.load(MODELS_DIR / clf_file)
@@ -100,7 +99,9 @@ def predict_fault(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Predict fault from a raw feature vector")
-    parser.add_argument("--row", type=int, default=0, help="Row index from data/processed/splits_60dB.npz test set")
+    parser.add_argument(
+        "--row", type=int, default=0, help="Row index from data/processed/splits_60dB.npz test set"
+    )
     args = parser.parse_args()
 
     pipeline, clf, reg, encoder, version_info = load_inference_artifacts()

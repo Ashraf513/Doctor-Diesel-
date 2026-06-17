@@ -1,5 +1,7 @@
 """Tests for startup environment variable validation."""
+
 import pytest
+
 from src.api.main import _validate_env
 
 

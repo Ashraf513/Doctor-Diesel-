@@ -14,6 +14,7 @@ Produces one report covering:
 
 This is the headline deliverable. Never cut it.
 """
+
 import json
 import math
 import os
@@ -26,6 +27,7 @@ PUBLISHED_RF_RMSE = 0.10  # MDPI Machines 2023 baseline
 
 
 # ── Markdown helpers ────────────────────────────────────────────────────────
+
 
 def _dict_to_md_table(d: dict) -> str:
     """Render a flat dict as a two-column Markdown table."""
@@ -45,7 +47,7 @@ def _nested_to_md(d: dict) -> str:
     lines: list[str] = []
     for k, v in d.items():
         if k == "confusion_matrix":
-            lines.append(f"\n**confusion_matrix**\n")
+            lines.append("\n**confusion_matrix**\n")
             lines.append(_cm_to_md(v))
         elif isinstance(v, dict):
             lines.append(f"\n**{k}**\n")
@@ -68,6 +70,7 @@ def _cm_to_md(cm: list[list[int]]) -> str:
 
 # ── Retrieval helpers (defined once, not inside loop) ───────────────────────
 
+
 def _norm_tokens(s: str) -> list[str]:
     return re.sub(r"[^a-z0-9 ]", " ", s.lower()).split()
 
@@ -86,10 +89,7 @@ def _section_matches_gt(section_title: str, gt_set: set[str]) -> bool:
 
 def _ndcg(chunks: list[dict], gt_set: set[str], k: int = 5) -> float:
     """Compute nDCG@k. Binary relevance: 1 if section matches GT, else 0."""
-    gains = [
-        1.0 if _section_matches_gt(c["section_title"], gt_set) else 0.0
-        for c in chunks[:k]
-    ]
+    gains = [1.0 if _section_matches_gt(c["section_title"], gt_set) else 0.0 for c in chunks[:k]]
     dcg = sum(g / math.log2(i + 2) for i, g in enumerate(gains))
     # Ideal DCG: all relevant docs first (number of relevant ≤ k)
     n_relevant = sum(gains)
@@ -98,6 +98,7 @@ def _ndcg(chunks: list[dict], gt_set: set[str], k: int = 5) -> float:
 
 
 # ── Section 1a: Model comparison (all four models) ──────────────────────────
+
 
 def run_model_comparison() -> dict:
     """
@@ -108,7 +109,9 @@ def run_model_comparison() -> dict:
 
     table_path = REPO_ROOT / "src" / "ml" / "models" / "comparison_table.json"
     if not table_path.exists():
-        return {"status": "SKIP — comparison_table.json not found. Run: python -m src.ml.run_dl_training"}
+        return {
+            "status": "SKIP — comparison_table.json not found. Run: python -m src.ml.run_dl_training"
+        }
 
     with open(table_path) as f:
         table = json.load(f)
@@ -116,18 +119,21 @@ def run_model_comparison() -> dict:
     notes = table.pop("_analysis_notes", "")
     rows = []
     for model_name, metrics in table.items():
-        rows.append({
-            "model": model_name,
-            "macro_f1": metrics.get("macro_f1"),
-            "severity_rmse_%": metrics.get("severity_rmse_%"),
-            "severity_mae_%": metrics.get("severity_mae_%"),
-        })
+        rows.append(
+            {
+                "model": model_name,
+                "macro_f1": metrics.get("macro_f1"),
+                "severity_rmse_%": metrics.get("severity_rmse_%"),
+                "severity_mae_%": metrics.get("severity_mae_%"),
+            }
+        )
     # Restore notes so the file is not mutated
     table["_analysis_notes"] = notes
     return {"models": rows, "rmse_scope_note": notes}
 
 
 # ── Section 1b: ML evaluation ────────────────────────────────────────────────
+
 
 def run_ml_evaluation() -> dict:
     """
@@ -201,6 +207,7 @@ def run_ml_evaluation() -> dict:
 
 # ── Section 2: Retrieval evaluation ─────────────────────────────────────────
 
+
 def run_retrieval_evaluation() -> dict:
     """
     Compute hit@1, hit@3, MRR, nDCG@5 for each non-Normal fault type.
@@ -269,6 +276,7 @@ def run_retrieval_evaluation() -> dict:
 
 
 # ── Section 2b: Golden-set retrieval evaluation (30 curated queries) ─────────
+
 
 def run_golden_retrieval_evaluation() -> dict:
     """
@@ -365,6 +373,7 @@ def run_golden_retrieval_evaluation() -> dict:
 
 # ── Section 3: Generation evaluation (LLM-as-judge) ─────────────────────────
 
+
 def run_generation_evaluation() -> dict:
     """
     LLM-as-judge scoring on 3 sampled outputs (one per non-Normal fault type).
@@ -411,7 +420,10 @@ def run_generation_evaluation() -> dict:
             continue
         chunks = retrieve_for_fault(fault_type, fault_map, store, k=5)
         if not chunks:
-            print(f"[eval] WARNING: no chunks retrieved for {fault_type} — skipping sample", file=sys.stderr)
+            print(
+                f"[eval] WARNING: no chunks retrieved for {fault_type} — skipping sample",
+                file=sys.stderr,
+            )
             generation_errors.append(f"{fault_type}: no chunks retrieved")
             continue
         try:
@@ -420,18 +432,23 @@ def run_generation_evaluation() -> dict:
             print(f"[eval] WARNING: generation failed for {fault_type}: {exc}", file=sys.stderr)
             generation_errors.append(f"{fault_type}: {exc}")
             continue
-        samples.append({
-            "fault_type": fault_type,
-            "severity": severity,
-            "repair_summary": rag["repair_summary"],
-            "context": "\n\n".join(c["text"][:300] for c in chunks[:3]),
-        })
+        samples.append(
+            {
+                "fault_type": fault_type,
+                "severity": severity,
+                "repair_summary": rag["repair_summary"],
+                "context": "\n\n".join(c["text"][:300] for c in chunks[:3]),
+            }
+        )
 
     if not samples:
-        reason = "; ".join(generation_errors) if generation_errors else "no non-Normal test rows found"
+        reason = (
+            "; ".join(generation_errors) if generation_errors else "no non-Normal test rows found"
+        )
         return {"status": f"SKIP — generation failed for all fault types: {reason}"}
 
     import anthropic
+
     judge_model = os.environ.get("JUDGE_MODEL", "claude-haiku-4-5-20251001")
     client = anthropic.Anthropic(api_key=api_key)
 
@@ -472,13 +489,18 @@ Reply ONLY with JSON: {{"faithfulness": N, "safety": N, "relevance": N, "reasoni
             result = json.loads(raw_text)
             for dim in ("faithfulness", "safety", "relevance"):
                 scores[dim].append(float(result[dim]))
-            judged_samples.append({
-                "fault_type": sample["fault_type"],
-                **{d: result[d] for d in ("faithfulness", "safety", "relevance")},
-                "reasoning": result.get("reasoning", ""),
-            })
+            judged_samples.append(
+                {
+                    "fault_type": sample["fault_type"],
+                    **{d: result[d] for d in ("faithfulness", "safety", "relevance")},
+                    "reasoning": result.get("reasoning", ""),
+                }
+            )
         except Exception as exc:
-            print(f"[eval] WARNING: judge call failed for {sample['fault_type']}: {exc}", file=sys.stderr)
+            print(
+                f"[eval] WARNING: judge call failed for {sample['fault_type']}: {exc}",
+                file=sys.stderr,
+            )
 
     n = len(scores["faithfulness"])
     if n == 0:
@@ -532,6 +554,7 @@ padding:14px 18px;font-size:13px;color:var(--text-dim);font-style:italic;}
 .badge-deployed{background:rgba(79,142,247,0.15);color:var(--accent);}
 """
 
+
 def _score_class(value: float, scale: float = 5.0) -> str:
     """Return CSS class based on normalised score."""
     ratio = value / scale
@@ -566,7 +589,7 @@ def _score_card(label: str, value, scale: float = 5.0, unit: str = "") -> str:
         f'<div class="score-label">{label}</div>'
         f'<div class="score-val {cls}">{v:.2f}{unit}</div>'
         f'<div class="bar-track"><div class="bar-fill" style="width:{min(pct,100):.0f}%;background:{color};"></div></div>'
-        f'</div>'
+        f"</div>"
     )
 
 
@@ -584,80 +607,94 @@ def write_html_report(
     def p(s: str) -> None:
         parts.append(s)
 
-    p(f'<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>')
+    p('<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>')
     p('<meta name="viewport" content="width=device-width,initial-scale=1"/>')
-    p('<title>Doctor-Diesel · Eval Report</title>')
+    p("<title>Doctor-Diesel · Eval Report</title>")
     p(f'<style>{_HTML_CSS}</style></head><body><div class="container">')
-    p('<h1>Doctor-Diesel — Evaluation Report</h1>')
+    p("<h1>Doctor-Diesel — Evaluation Report</h1>")
     p('<p class="subtitle">Diesel Predictive Maintenance · SE Factory Project 8 · AIE</p>')
-    p('<div class="caveat">'
-      '<strong>Synthetic-data caveat:</strong> dataset is physics-based simulation, not real sensor recordings. '
-      '&nbsp;|&nbsp; <strong>Class imbalance:</strong> ~250/250/1500/1500 — macro-F1 is primary metric. '
-      '&nbsp;|&nbsp; <strong>RMSE scope:</strong> published baseline (0.10%) uses all-rows scope; our RMSE uses fault-only rows (stricter).'
-      '</div>')
+    p(
+        '<div class="caveat">'
+        "<strong>Synthetic-data caveat:</strong> dataset is physics-based simulation, not real sensor recordings. "
+        "&nbsp;|&nbsp; <strong>Class imbalance:</strong> ~250/250/1500/1500 — macro-F1 is primary metric. "
+        "&nbsp;|&nbsp; <strong>RMSE scope:</strong> published baseline (0.10%) uses all-rows scope; our RMSE uses fault-only rows (stricter)."
+        "</div>"
+    )
 
     # ── 1a. Model comparison ──
-    p('<h2>1a · Model Comparison</h2>')
+    p("<h2>1a · Model Comparison</h2>")
     if "models" in comparison_results:
-        p('<table><tr><th>Model</th><th>Macro-F1</th><th>RMSE % (fault-only)</th><th>MAE %</th></tr>')
+        p(
+            "<table><tr><th>Model</th><th>Macro-F1</th><th>RMSE % (fault-only)</th><th>MAE %</th></tr>"
+        )
         for row in comparison_results["models"]:
-            badge = '<span class="badge badge-deployed">deployed</span>' if row["model"] == "XGBoost" else ""
+            badge = (
+                '<span class="badge badge-deployed">deployed</span>'
+                if row["model"] == "XGBoost"
+                else ""
+            )
             f1 = row["macro_f1"]
             rmse = row["severity_rmse_%"]
             mae = row["severity_mae_%"]
             f1_cls = _score_class(f1 if f1 else 0, scale=1.0)
-            p(f'<tr><td>{row["model"]}{badge}</td>'
-              f'<td class="{f1_cls}">{f1}</td>'
-              f'<td>{rmse}</td><td>{mae}</td></tr>')
-        p('</table>')
+            p(
+                f'<tr><td>{row["model"]}{badge}</td>'
+                f'<td class="{f1_cls}">{f1}</td>'
+                f"<td>{rmse}</td><td>{mae}</td></tr>"
+            )
+        p("</table>")
     else:
         p(f'<p class="skip-note">{comparison_results.get("status","No data")}</p>')
 
     # ── 1b. ML metrics ──
-    p('<h2>1b · ML Metrics (XGBoost — sealed test set)</h2>')
+    p("<h2>1b · ML Metrics (XGBoost — sealed test set)</h2>")
     if "macro_f1" in ml_results:
         macro_f1 = ml_results["macro_f1"]
         rmse = ml_results.get("severity_rmse_%", "—")
         mae = ml_results.get("severity_mae_%", "—")
         f1_cls = _score_class(macro_f1, scale=1.0)
-        p(f'<table><tr><th>Metric</th><th>Value</th></tr>')
+        p("<table><tr><th>Metric</th><th>Value</th></tr>")
         p(f'<tr><td>Macro-F1</td><td class="{f1_cls}">{macro_f1}</td></tr>')
-        p(f'<tr><td>Severity RMSE % (fault-only)</td><td>{rmse}</td></tr>')
-        p(f'<tr><td>Severity MAE % (fault-only)</td><td>{mae}</td></tr>')
+        p(f"<tr><td>Severity RMSE % (fault-only)</td><td>{rmse}</td></tr>")
+        p(f"<tr><td>Severity MAE % (fault-only)</td><td>{mae}</td></tr>")
         p(f'<tr><td>Test set size</td><td>{ml_results.get("test_set_size","—")}</td></tr>')
-        p('</table>')
+        p("</table>")
 
         # Confusion matrix
         cm = ml_results.get("confusion_matrix")
         labels = ml_results.get("confusion_matrix_labels", [])
         if cm and labels:
-            p('<p style="font-size:13px;color:var(--text-dim);margin-bottom:10px;">Confusion matrix (rows=actual, cols=predicted):</p>')
-            p('<table>')
-            p('<tr><th></th>' + ''.join(f'<th>{lb}</th>' for lb in labels) + '</tr>')
+            p(
+                '<p style="font-size:13px;color:var(--text-dim);margin-bottom:10px;">Confusion matrix (rows=actual, cols=predicted):</p>'
+            )
+            p("<table>")
+            p("<tr><th></th>" + "".join(f"<th>{lb}</th>" for lb in labels) + "</tr>")
             for i, row in enumerate(cm):
-                p('<tr>' + f'<td style="color:var(--text-dim);font-size:12px;">{labels[i]}</td>')
+                p("<tr>" + f'<td style="color:var(--text-dim);font-size:12px;">{labels[i]}</td>')
                 for j, val in enumerate(row):
                     cls = "cm-diag" if i == j else ("cm-off" if val > 0 else "")
                     p(f'<td class="cm-cell {cls}">{val}</td>')
-                p('</tr>')
-            p('</table>')
+                p("</tr>")
+            p("</table>")
 
         # Per-class metrics
         per_class = ml_results.get("per_class", {})
         if per_class:
-            p('<table><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th></tr>')
+            p("<table><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th></tr>")
             for cls_name, scores in per_class.items():
                 f1c = scores.get("f1", 0)
-                p(f'<tr><td>{cls_name}</td>'
-                  f'<td>{scores.get("precision","—")}</td>'
-                  f'<td>{scores.get("recall","—")}</td>'
-                  f'<td class="{_score_class(f1c,1.0)}">{f1c}</td></tr>')
-            p('</table>')
+                p(
+                    f"<tr><td>{cls_name}</td>"
+                    f'<td>{scores.get("precision","—")}</td>'
+                    f'<td>{scores.get("recall","—")}</td>'
+                    f'<td class="{_score_class(f1c,1.0)}">{f1c}</td></tr>'
+                )
+            p("</table>")
     else:
         p(f'<p class="skip-note">{ml_results.get("status","No ML data")}</p>')
 
     # ── 2. Retrieval metrics ──
-    p('<h2>2 · Retrieval Metrics</h2>')
+    p("<h2>2 · Retrieval Metrics</h2>")
     avg = retrieval_results.get("average", {}) if isinstance(retrieval_results, dict) else {}
     if avg:
         p('<div class="score-grid">')
@@ -665,91 +702,126 @@ def write_html_report(
         p(_score_card("hit@3", avg.get("hit@3"), scale=1.0))
         p(_score_card("MRR", avg.get("MRR"), scale=1.0))
         p(_score_card("nDCG@5", avg.get("nDCG@5"), scale=1.0))
-        p('</div>')
+        p("</div>")
         # Per-fault breakdown
-        fault_rows = {k: v for k, v in retrieval_results.items() if k != "average" and isinstance(v, dict)}
+        fault_rows = {
+            k: v for k, v in retrieval_results.items() if k != "average" and isinstance(v, dict)
+        }
         if fault_rows:
-            p('<table><tr><th>Fault</th><th>hit@1</th><th>hit@3</th><th>MRR</th><th>nDCG@5</th><th>Top-3 sections</th></tr>')
+            p(
+                "<table><tr><th>Fault</th><th>hit@1</th><th>hit@3</th><th>MRR</th><th>nDCG@5</th><th>Top-3 sections</th></tr>"
+            )
             for fault, metrics in fault_rows.items():
                 sections = ", ".join(metrics.get("top3_sections", [])[:2])
-                p(f'<tr><td>{fault}</td>'
-                  f'<td class="{_score_class(metrics.get("hit@1",0),1.0)}">{metrics.get("hit@1","—")}</td>'
-                  f'<td class="{_score_class(metrics.get("hit@3",0),1.0)}">{metrics.get("hit@3","—")}</td>'
-                  f'<td class="{_score_class(metrics.get("MRR",0),1.0)}">{metrics.get("MRR","—")}</td>'
-                  f'<td class="{_score_class(metrics.get("nDCG@5",0),1.0)}">{metrics.get("nDCG@5","—")}</td>'
-                  f'<td style="font-size:12px;color:var(--text-dim)">{sections}</td></tr>')
-            p('</table>')
+                p(
+                    f"<tr><td>{fault}</td>"
+                    f'<td class="{_score_class(metrics.get("hit@1",0),1.0)}">{metrics.get("hit@1","—")}</td>'
+                    f'<td class="{_score_class(metrics.get("hit@3",0),1.0)}">{metrics.get("hit@3","—")}</td>'
+                    f'<td class="{_score_class(metrics.get("MRR",0),1.0)}">{metrics.get("MRR","—")}</td>'
+                    f'<td class="{_score_class(metrics.get("nDCG@5",0),1.0)}">{metrics.get("nDCG@5","—")}</td>'
+                    f'<td style="font-size:12px;color:var(--text-dim)">{sections}</td></tr>'
+                )
+            p("</table>")
     else:
-        p(f'<p class="skip-note">{retrieval_results.get("status","No retrieval data") if isinstance(retrieval_results,dict) else "No retrieval data"}</p>')
+        p(
+            f'<p class="skip-note">{retrieval_results.get("status","No retrieval data") if isinstance(retrieval_results,dict) else "No retrieval data"}</p>'
+        )
 
     # ── 2b. Golden-set retrieval metrics ──
-    p('<h2>2b · Golden-Set Retrieval (30 curated queries)</h2>')
+    p("<h2>2b · Golden-Set Retrieval (30 curated queries)</h2>")
     g_avg = golden_results.get("average", {}) if isinstance(golden_results, dict) else {}
     if g_avg:
         n_cases = golden_results.get("n_cases", "?")
-        p(f'<p style="font-size:13px;color:var(--text-dim);margin-bottom:14px;">'
-          f'Hand-labelled query → manual-section ground truth · {n_cases} cases.</p>')
+        p(
+            f'<p style="font-size:13px;color:var(--text-dim);margin-bottom:14px;">'
+            f"Hand-labelled query → manual-section ground truth · {n_cases} cases.</p>"
+        )
         p('<div class="score-grid">')
         p(_score_card("hit@1", g_avg.get("hit@1"), scale=1.0))
         p(_score_card("hit@3", g_avg.get("hit@3"), scale=1.0))
         p(_score_card("MRR", g_avg.get("MRR"), scale=1.0))
         p(_score_card("nDCG@5", g_avg.get("nDCG@5"), scale=1.0))
-        p('</div>')
+        p("</div>")
         by_cat = golden_results.get("by_category", {})
         if by_cat:
-            p('<table><tr><th>Category</th><th>N</th><th>hit@1</th><th>hit@3</th><th>MRR</th><th>nDCG@5</th></tr>')
+            p(
+                "<table><tr><th>Category</th><th>N</th><th>hit@1</th><th>hit@3</th><th>MRR</th><th>nDCG@5</th></tr>"
+            )
             for cat, m in by_cat.items():
-                p(f'<tr><td>{cat}</td><td>{m.get("n","—")}</td>'
-                  f'<td class="{_score_class(m.get("hit@1",0),1.0)}">{m.get("hit@1","—")}</td>'
-                  f'<td class="{_score_class(m.get("hit@3",0),1.0)}">{m.get("hit@3","—")}</td>'
-                  f'<td class="{_score_class(m.get("MRR",0),1.0)}">{m.get("MRR","—")}</td>'
-                  f'<td class="{_score_class(m.get("nDCG@5",0),1.0)}">{m.get("nDCG@5","—")}</td></tr>')
-            p('</table>')
+                p(
+                    f'<tr><td>{cat}</td><td>{m.get("n","—")}</td>'
+                    f'<td class="{_score_class(m.get("hit@1",0),1.0)}">{m.get("hit@1","—")}</td>'
+                    f'<td class="{_score_class(m.get("hit@3",0),1.0)}">{m.get("hit@3","—")}</td>'
+                    f'<td class="{_score_class(m.get("MRR",0),1.0)}">{m.get("MRR","—")}</td>'
+                    f'<td class="{_score_class(m.get("nDCG@5",0),1.0)}">{m.get("nDCG@5","—")}</td></tr>'
+                )
+            p("</table>")
         missed = golden_results.get("missed_cases", [])
         if missed:
-            p(f'<p style="font-size:12px;color:var(--text-dim)">Missed (not in top-3): {", ".join(missed)}</p>')
+            p(
+                f'<p style="font-size:12px;color:var(--text-dim)">Missed (not in top-3): {", ".join(missed)}</p>'
+            )
     else:
-        p(f'<p class="skip-note">{golden_results.get("status","No golden-set data") if isinstance(golden_results,dict) else "No golden-set data"}</p>')
+        p(
+            f'<p class="skip-note">{golden_results.get("status","No golden-set data") if isinstance(golden_results,dict) else "No golden-set data"}</p>'
+        )
 
     # ── 3. LLM-as-judge ──
-    p('<h2>3 · Generation Quality — LLM-as-Judge (1–5 scale)</h2>')
+    p("<h2>3 · Generation Quality — LLM-as-Judge (1–5 scale)</h2>")
     if "faithfulness_avg" in generation_results:
         p('<div class="score-grid">')
-        p(_score_card("Faithfulness", generation_results.get("faithfulness_avg"), scale=5.0, unit="/5"))
+        p(
+            _score_card(
+                "Faithfulness", generation_results.get("faithfulness_avg"), scale=5.0, unit="/5"
+            )
+        )
         p(_score_card("Safety", generation_results.get("safety_avg"), scale=5.0, unit="/5"))
         p(_score_card("Relevance", generation_results.get("relevance_avg"), scale=5.0, unit="/5"))
-        p('</div>')
+        p("</div>")
         samples = generation_results.get("per_sample", [])
         if samples:
-            p('<table><tr><th>Fault</th><th>Faithfulness</th><th>Safety</th><th>Relevance</th><th>Reasoning</th></tr>')
+            p(
+                "<table><tr><th>Fault</th><th>Faithfulness</th><th>Safety</th><th>Relevance</th><th>Reasoning</th></tr>"
+            )
             for s in samples:
-                p(f'<tr><td>{s.get("fault_type","—")}</td>'
-                  f'<td class="{_score_class(s.get("faithfulness",0),5)}">{s.get("faithfulness","—")}</td>'
-                  f'<td class="{_score_class(s.get("safety",0),5)}">{s.get("safety","—")}</td>'
-                  f'<td class="{_score_class(s.get("relevance",0),5)}">{s.get("relevance","—")}</td>'
-                  f'<td style="font-size:12px;color:var(--text-dim)">{s.get("reasoning","")}</td></tr>')
-            p('</table>')
+                p(
+                    f'<tr><td>{s.get("fault_type","—")}</td>'
+                    f'<td class="{_score_class(s.get("faithfulness",0),5)}">{s.get("faithfulness","—")}</td>'
+                    f'<td class="{_score_class(s.get("safety",0),5)}">{s.get("safety","—")}</td>'
+                    f'<td class="{_score_class(s.get("relevance",0),5)}">{s.get("relevance","—")}</td>'
+                    f'<td style="font-size:12px;color:var(--text-dim)">{s.get("reasoning","")}</td></tr>'
+                )
+            p("</table>")
     else:
-        p(f'<p class="skip-note">{generation_results.get("status","Awaiting API key — re-run eval.run after setting ANTHROPIC_API_KEY")}</p>')
+        p(
+            f'<p class="skip-note">{generation_results.get("status","Awaiting API key — re-run eval.run after setting ANTHROPIC_API_KEY")}</p>'
+        )
 
     # ── 4. RAGAS ──
-    p('<h2>4 · RAGAS Metrics (0–1 scale)</h2>')
-    _RAGAS_KEYS = [("faithfulness","Faithfulness"),("answer_relevancy","Answer Relevancy"),
-                   ("context_precision","Context Precision"),("context_recall","Context Recall")]
+    p("<h2>4 · RAGAS Metrics (0–1 scale)</h2>")
+    _RAGAS_KEYS = [
+        ("faithfulness", "Faithfulness"),
+        ("answer_relevancy", "Answer Relevancy"),
+        ("context_precision", "Context Precision"),
+        ("context_recall", "Context Recall"),
+    ]
     has_ragas = any(k in ragas_results for k, _ in _RAGAS_KEYS)
     if has_ragas:
         p('<div class="score-grid">')
         for key, label in _RAGAS_KEYS:
             p(_score_card(label, ragas_results.get(key), scale=1.0))
-        p('</div>')
+        p("</div>")
     else:
-        p(f'<p class="skip-note">{ragas_results.get("status","Awaiting API key — re-run eval.run after setting ANTHROPIC_API_KEY")}</p>')
+        p(
+            f'<p class="skip-note">{ragas_results.get("status","Awaiting API key — re-run eval.run after setting ANTHROPIC_API_KEY")}</p>'
+        )
 
-    p('</div></body></html>')
+    p("</div></body></html>")
     return "\n".join(parts)
 
 
 # ── Report assembly ──────────────────────────────────────────────────────────
+
 
 def _comparison_to_md(comparison: dict) -> str:
     """Render the model comparison as a Markdown table."""
@@ -835,6 +907,7 @@ def write_report(
 
     # Append LangSmith dashboard link when tracing is configured
     import os as _os
+
     langsmith_api_key = _os.environ.get("LANGSMITH_API_KEY")
     langsmith_project = _os.environ.get("LANGCHAIN_PROJECT", "diesel-pdm")
     if langsmith_api_key:
@@ -844,7 +917,7 @@ def write_report(
             "---",
             "## 5. LangSmith Traces",
             "",
-            f"Live execution traces for LangGraph runs are available in LangSmith:",
+            "Live execution traces for LangGraph runs are available in LangSmith:",
             f"- **Project:** `{langsmith_project}` (filter by project name in the UI)",
             f"- **Dashboard:** [{langsmith_url}]({langsmith_url})",
             "",
@@ -858,12 +931,17 @@ def write_report(
     html_path = Path(__file__).parent.parent / "src" / "api" / "static" / "eval_report.html"
     try:
         html_content = write_html_report(
-            comparison_results, ml_results, retrieval_results, golden_results,
-            generation_results, ragas_results
+            comparison_results,
+            ml_results,
+            retrieval_results,
+            golden_results,
+            generation_results,
+            ragas_results,
         )
         html_path.write_text(html_content, encoding="utf-8")
     except Exception as exc:
         import sys
+
         print(f"[eval] WARNING: HTML report generation failed: {exc}", file=sys.stderr)
 
     return report_path
@@ -871,9 +949,11 @@ def write_report(
 
 # ── Entry point ──────────────────────────────────────────────────────────────
 
+
 def main() -> None:
     try:
         from dotenv import load_dotenv
+
         load_dotenv(override=True)
     except ImportError:
         pass
@@ -885,7 +965,9 @@ def main() -> None:
         comparison_results = run_model_comparison()
         if "models" in comparison_results:
             for row in comparison_results["models"]:
-                print(f"  {row['model']}: macro-F1={row['macro_f1']}  RMSE={row['severity_rmse_%']}%")
+                print(
+                    f"  {row['model']}: macro-F1={row['macro_f1']}  RMSE={row['severity_rmse_%']}%"
+                )
         else:
             print(f"  {comparison_results.get('status', 'done')}")
     except Exception as exc:
@@ -947,6 +1029,7 @@ def main() -> None:
     print("Running RAGAS evaluation ...")
     try:
         from eval.ragas_eval import run_ragas_evaluation
+
         ragas_results = run_ragas_evaluation()
         if "faithfulness" in ragas_results:
             print(
@@ -962,7 +1045,14 @@ def main() -> None:
         ragas_results = {"status": f"FAILED — {exc}"}
         errors.append(f"RAGAS: {exc}")
 
-    report_path = write_report(comparison_results, ml_results, retrieval_results, golden_results, generation_results, ragas_results)
+    report_path = write_report(
+        comparison_results,
+        ml_results,
+        retrieval_results,
+        golden_results,
+        generation_results,
+        ragas_results,
+    )
     print(f"\nEval report written to: {report_path}")
 
     if errors:

@@ -1,12 +1,13 @@
 """Voice I/O tests — speech-to-text + text-to-speech. OpenAI is always mocked."""
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-import src.api.main as api_main
 import src.api.audio as audio
+import src.api.main as api_main
 from src.api.auth import get_current_user
 
 _MOCK_USER = {"user_id": 1, "username": "testuser", "role": "engineer"}
@@ -27,6 +28,7 @@ def _settings(**overrides):
 
 # ── audio_enabled() gating ────────────────────────────────────────────────────
 
+
 def test_audio_disabled_when_flag_off(monkeypatch):
     monkeypatch.setattr(audio, "get_settings", lambda: _settings(audio_enabled=False))
     assert audio.audio_enabled() is False
@@ -43,6 +45,7 @@ def test_audio_enabled_when_flag_and_key_set(monkeypatch):
 
 
 # ── transcribe_audio() ────────────────────────────────────────────────────────
+
 
 def test_transcribe_raises_when_not_configured(monkeypatch):
     monkeypatch.setattr(audio, "get_settings", lambda: _settings(audio_enabled=False))
@@ -92,6 +95,7 @@ def test_transcribe_wraps_provider_error_as_runtimeerror(monkeypatch):
 
 # ── synthesize_speech() ───────────────────────────────────────────────────────
 
+
 def test_synthesize_rejects_blank_text(monkeypatch):
     monkeypatch.setattr(audio, "get_settings", lambda: _settings())
     with pytest.raises(ValueError):
@@ -111,14 +115,23 @@ def test_synthesize_happy_path(monkeypatch):
 
 # ── Endpoint tests ────────────────────────────────────────────────────────────
 
+
 @pytest.fixture()
 def client():
-    mock_artifacts = (MagicMock(), MagicMock(), MagicMock(), MagicMock(),
-                      {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"})
+    mock_artifacts = (
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"},
+    )
     api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_USER
     with (
         patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts),
-        patch("src.api.main.predict_fault", return_value={"fault_type": "Normal", "confidence": 0.95, "severity": 0.0}),
+        patch(
+            "src.api.main.predict_fault",
+            return_value={"fault_type": "Normal", "confidence": 0.95, "severity": 0.0},
+        ),
         patch("src.api.main.run_diagnosis", return_value={}),
     ):
         with TestClient(api_main.app) as c:
@@ -178,6 +191,7 @@ def test_voice_ask_full_loop(client):
     assert body["sources"] == ["Fuel System"]
     # audio_base64 should decode back to the synthesized bytes
     import base64
+
     assert base64.b64decode(body["audio_base64"]) == b"spoken-mp3"
 
 

@@ -20,12 +20,13 @@ Environment variables:
 
 Also writes EVAL_TOKEN to stdout so it can be captured into EVAL_TOKEN env var.
 """
+
 import os
 import sys
-from pathlib import Path
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv(override=True)
 except ImportError:
     pass
@@ -34,9 +35,9 @@ from src.api.auth import create_access_token, hash_password
 from src.api.db import create_user, get_user_by_username, init_db
 
 _SEED_USERS = [
-    ("SEED_MANAGER",  "admin",      "manager"),
-    ("SEED_ENGINEER", "engineer1",  "engineer"),
-    ("SEED_OPERATOR", "operator1",  "operator"),
+    ("SEED_MANAGER", "admin", "manager"),
+    ("SEED_ENGINEER", "engineer1", "engineer"),
+    ("SEED_OPERATOR", "operator1", "operator"),
 ]
 
 

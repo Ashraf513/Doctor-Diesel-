@@ -1,4 +1,5 @@
 """API endpoint tests — mock all ML and RAG layers."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -24,9 +25,16 @@ _GOOD_PAYLOAD = {"features": [0.0] * N_FEATURES}
 
 _MOCK_USER = {"user_id": 1, "username": "testuser", "role": "engineer"}
 
+
 @pytest.fixture()
 def client():
-    mock_artifacts = (MagicMock(), MagicMock(), MagicMock(), MagicMock(), {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"})
+    mock_artifacts = (
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"},
+    )
     api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_USER
     with (
         patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts),
@@ -119,6 +127,7 @@ def test_predict_returns_non_negative_severity(client):
 def test_response_has_request_id_header(client):
     r = client.get("/health")
     import uuid as _uuid
+
     _uuid.UUID(r.headers["x-request-id"])  # raises ValueError if not a valid UUID
 
 
@@ -163,12 +172,20 @@ def test_metrics_endpoint_is_accessible(client):
 
 def test_diagnose_returns_503_on_llm_config_error():
     """EnvironmentError from LLM (missing API key) must map to 503."""
-    mock_artifacts = (MagicMock(), MagicMock(), MagicMock(), MagicMock(), {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"})
+    mock_artifacts = (
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"},
+    )
     api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_USER
     with (
         patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts),
         patch("src.api.main.predict_fault", return_value=_MOCK_PREDICT),
-        patch("src.api.main.run_diagnosis", side_effect=EnvironmentError("ANTHROPIC_API_KEY not set")),
+        patch(
+            "src.api.main.run_diagnosis", side_effect=EnvironmentError("ANTHROPIC_API_KEY not set")
+        ),
     ):
         with TestClient(api_main.app) as c:
             r = c.post("/diagnose", json=_GOOD_PAYLOAD)
@@ -182,7 +199,13 @@ def test_diagnose_returns_503_on_llm_config_error():
 
 def test_diagnose_returns_502_on_llm_service_error():
     """RuntimeError from Anthropic API must map to 502."""
-    mock_artifacts = (MagicMock(), MagicMock(), MagicMock(), MagicMock(), {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"})
+    mock_artifacts = (
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"},
+    )
     api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_USER
     with (
         patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts),
@@ -234,6 +257,7 @@ def test_batch_predict_rejects_wrong_inner_length(client):
 
 def test_batch_predict_rejects_nan_in_row(client):
     from pydantic import ValidationError
+
     from src.api.schemas import BatchFeatureVector
 
     bad_row = [float("nan")] + [0.0] * (N_FEATURES - 1)
@@ -242,6 +266,7 @@ def test_batch_predict_rejects_nan_in_row(client):
 
 
 # ── Feedback endpoint tests ───────────────────────────────────────────────────
+
 
 def test_feedback_submit_accepted(client):
     r = client.post("/diagnose/some-req-id/feedback", json={"rating": 1, "comment": "helpful"})
@@ -264,9 +289,11 @@ def test_feedback_invalid_rating_rejected(client):
 
 # ── Uncertain queue write tests ───────────────────────────────────────────────
 
+
 def test_low_confidence_predict_writes_to_uncertain_queue(client, tmp_path):
     uncertain_path = tmp_path / "uncertain_queue.jsonl"
     import src.api.main as m
+
     with (
         patch("src.api.main._CONFIDENCE_THRESHOLD", 0.99),
         patch.object(m, "_UNCERTAIN_PATH", uncertain_path),
@@ -276,6 +303,7 @@ def test_low_confidence_predict_writes_to_uncertain_queue(client, tmp_path):
     assert r.json()["low_confidence"] is True
     assert uncertain_path.exists()
     import json as _json
+
     with open(uncertain_path) as f:
         entry = _json.loads(f.readline())
     assert entry["predicted_fault"] == "Normal"
@@ -283,6 +311,7 @@ def test_low_confidence_predict_writes_to_uncertain_queue(client, tmp_path):
 
 
 # ── Async task queue tests ────────────────────────────────────────────────────
+
 
 def test_diagnose_async_returns_202_with_job_id(client):
     r = client.post("/diagnose/async", json=_GOOD_PAYLOAD)
@@ -294,6 +323,7 @@ def test_diagnose_async_returns_202_with_job_id(client):
 
 def test_diagnose_jobs_poll_returns_result(client):
     import src.api.main as m
+
     job_id = "test-job-123"
     m._job_store[job_id] = {
         "status": "done",
@@ -314,6 +344,7 @@ def test_diagnose_jobs_unknown_id_returns_404(client):
 
 def test_diagnose_jobs_pending_returns_null_result(client):
     import src.api.main as m
+
     job_id = "pending-job-456"
     m._job_store[job_id] = {"status": "pending", "result": None, "error": None}
     r = client.get(f"/diagnose/jobs/{job_id}")
@@ -324,6 +355,7 @@ def test_diagnose_jobs_pending_returns_null_result(client):
 
 # ── Explain endpoint tests ────────────────────────────────────────────────────
 
+
 def test_explain_returns_404_for_unknown_request_id(client):
     r = client.get("/predict/nonexistent-rid/explain")
     assert r.status_code == 404
@@ -331,8 +363,11 @@ def test_explain_returns_404_for_unknown_request_id(client):
 
 def test_explain_returns_contributions_when_shap_available(client):
     import sys
-    import src.api.main as m
+
     import numpy as np
+
+    import src.api.main as m
+
     rid = "explain-test-rid"
     m._explain_cache[rid] = np.zeros(N_FEATURES, dtype=np.float32)
 

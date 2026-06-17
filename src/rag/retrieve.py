@@ -6,6 +6,7 @@ Hybrid retrieval: BM25 + dense via Reciprocal Rank Fusion (RRF).
 Test retrieval:
     python -m src.rag.retrieve "loss of power"
 """
+
 import json
 import logging
 import os
@@ -104,10 +105,10 @@ def retrieve_for_fault(
 
 # ── Cross-encoder reranking (Cohere) ──────────────────────────────────────────
 
+
 def _rerank_enabled() -> bool:
-    return (
-        os.environ.get("RERANK_ENABLED", "false").lower() == "true"
-        and bool(os.environ.get("COHERE_API_KEY"))
+    return os.environ.get("RERANK_ENABLED", "false").lower() == "true" and bool(
+        os.environ.get("COHERE_API_KEY")
     )
 
 
@@ -148,6 +149,7 @@ def rerank_chunks(query: str, chunks: list[dict], top_n: int | None = None) -> l
 
 # ── BM25 + Reciprocal Rank Fusion ────────────────────────────────────────────
 
+
 def _tokenize(text: str) -> list[str]:
     """Simple whitespace + lowercase tokenizer for BM25."""
     return re.sub(r"[^a-z0-9 ]", " ", text.lower()).split()
@@ -156,6 +158,7 @@ def _tokenize(text: str) -> list[str]:
 def build_bm25_index(chunks: list[dict]):
     """Build a BM25Okapi index from a list of chunk dicts (each must have 'text' key)."""
     from rank_bm25 import BM25Okapi
+
     tokenized = [_tokenize(c["text"]) for c in chunks]
     return BM25Okapi(tokenized)
 

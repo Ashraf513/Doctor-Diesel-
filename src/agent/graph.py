@@ -11,6 +11,7 @@ Reuses the existing LangGraph + LangSmith stack, so each agent run is traced
 automatically when LANGSMITH_API_KEY + LANGCHAIN_TRACING_V2=true are set (same gate
 as the supervisor).
 """
+
 from __future__ import annotations
 
 from src.agent.tools import TOOL_SPECS, build_tools
@@ -55,7 +56,9 @@ def build_agent(artifacts: dict):
     settings = get_settings()
     tools_map = build_tools(artifacts)
     lc_tools = [
-        StructuredTool.from_function(func=fn, name=name, description=TOOL_SPECS[name]["description"])
+        StructuredTool.from_function(
+            func=fn, name=name, description=TOOL_SPECS[name]["description"]
+        )
         for name, fn in tools_map.items()
     ]
 

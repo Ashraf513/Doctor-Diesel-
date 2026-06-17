@@ -3,6 +3,7 @@
 No real SMTP is ever contacted — smtplib is mocked. The service is fail-soft:
 disabled or unconfigured → no-op returning False.
 """
+
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -32,6 +33,7 @@ _USER = {"user_id": 1, "username": "eng", "role": "engineer"}
 
 
 # ── send_email gating ─────────────────────────────────────────────────────────
+
 
 def test_send_email_disabled_returns_false(monkeypatch):
     monkeypatch.setenv("EMAIL_ALERTS_ENABLED", "false")
@@ -68,6 +70,7 @@ def test_send_email_swallows_smtp_errors(monkeypatch):
 
 # ── high-urgency gating ───────────────────────────────────────────────────────
 
+
 def test_send_high_urgency_alert_skips_non_high():
     with patch("src.api.email_service.send_email") as mock_send:
         assert email_service.send_high_urgency_alert(_NORMAL, _USER) is False
@@ -89,18 +92,25 @@ def test_format_high_urgency_alert_contains_fault_details():
 
 # ── /diagnose integration ─────────────────────────────────────────────────────
 
+
 def _client_with_diagnosis(result: dict, alert_mock):
     import src.api.main as api_main
     from src.api.auth import get_current_user
 
     mock_artifacts = (
-        MagicMock(), MagicMock(), MagicMock(), MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
         {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"},
     )
     api_main.app.dependency_overrides[get_current_user] = lambda: _USER
     ctx = (
         patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts),
-        patch("src.api.main.predict_fault", return_value={"fault_type": "Normal", "confidence": 0.95, "severity": 0.0}),
+        patch(
+            "src.api.main.predict_fault",
+            return_value={"fault_type": "Normal", "confidence": 0.95, "severity": 0.0},
+        ),
         patch("src.api.main.run_diagnosis", return_value=result),
         patch("src.api.main.send_high_urgency_alert", alert_mock),
     )

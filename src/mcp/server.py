@@ -22,6 +22,7 @@ Register in claude_desktop_config.json:
       }
     }
 """
+
 from __future__ import annotations
 
 import json
@@ -30,8 +31,8 @@ import os
 from pathlib import Path
 
 import mcp.types as types
-from mcp.server import Server
 
+from mcp.server import Server
 from src.agent.tools import TOOL_SPECS, build_tools
 from src.data.constants import REPO_ROOT
 

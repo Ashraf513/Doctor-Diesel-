@@ -16,6 +16,7 @@ error is normalised to RuntimeError (transient/service) or EnvironmentError
 (misconfiguration), so the API layer can map them to 502 / 503 exactly like the
 LLM generation path does.
 """
+
 import logging
 
 from src.api.config import get_settings
@@ -25,7 +26,16 @@ logger = logging.getLogger("diesel_pdm.api.audio")
 # Whisper accepts these container formats. We validate up front so a bad upload
 # fails fast with a clear message instead of a cryptic OpenAI 400.
 SUPPORTED_AUDIO_FORMATS = {
-    "flac", "m4a", "mp3", "mp4", "mpeg", "mpga", "oga", "ogg", "wav", "webm",
+    "flac",
+    "m4a",
+    "mp3",
+    "mp4",
+    "mpeg",
+    "mpga",
+    "oga",
+    "ogg",
+    "wav",
+    "webm",
 }
 
 # Guard against oversized uploads (Whisper's own server limit is 25 MB). Keeps a

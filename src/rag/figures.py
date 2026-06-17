@@ -17,22 +17,20 @@ Matching is twofold (see match_figures):
 A strict similarity floor (min_score) means a weak match shows *no* diagram rather
 than a loosely-related one.
 """
+
 import json
 import logging
 import re
 import threading
-from pathlib import Path
 from typing import Any, Optional
 
 from src.data.constants import REPO_ROOT
-from src.rag.ingest import assign_sections_to_pages, clean_pdf_text, extract_text_from_pdf
+from src.rag.ingest import assign_sections_to_pages, clean_pdf_text
 
 logger = logging.getLogger("diesel_pdm.rag.figures")
 
 # ── Paths / build constants ───────────────────────────────────────────────────
-_MANUAL_PDF = (
-    REPO_ROOT / "data" / "manual" / "Perkins Troubleshooting 1104E and 1106E Engines.pdf"
-)
+_MANUAL_PDF = REPO_ROOT / "data" / "manual" / "Perkins Troubleshooting 1104E and 1106E Engines.pdf"
 _FIGURES_DIR = REPO_ROOT / "src" / "api" / "static" / "figures"
 _INDEX_PATH = REPO_ROOT / "data" / "manual" / "figures_index.json"
 _FIGURES_STORE_DIR = REPO_ROOT / "rag_store" / "figures"
@@ -41,7 +39,7 @@ _EMBED_MODEL = "all-MiniLM-L6-v2"
 
 # Extraction tuning
 _MIN_W, _MIN_H = 200, 120  # skip header bars / tiny glyphs (e.g. 977x110 banners)
-_MAX_WIDTH = 1000          # downscale target (repo size control)
+_MAX_WIDTH = 1000  # downscale target (repo size control)
 _JPEG_QUALITY = 80
 
 # Matching tuning
@@ -55,6 +53,7 @@ _ILLUS_RE = re.compile(r"Illustration\s*(\d+)")
 # ══════════════════════════════════════════════════════════════════════════════
 # Build-time: extraction + index + vector store
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def _parse_page_captions(raw_text: str) -> list[dict]:
     """Parse figure caption anchors from a page's raw text, in document order.
@@ -81,7 +80,7 @@ def _parse_page_captions(raw_text: str) -> list[dict]:
                 im = _ILLUS_RE.search(lines[j])
                 if im:
                     illus_no = int(im.group(1))
-                    rest = lines[j][im.end():].strip()
+                    rest = lines[j][im.end() :].strip()
                     if rest:
                         cap_parts.append(rest)
                     j += 1
@@ -92,9 +91,7 @@ def _parse_page_captions(raw_text: str) -> list[dict]:
                         cap_parts.append(lj)
                         j += 1
             caption = re.sub(r"\s+", " ", " ".join(cap_parts)).strip()
-            entries.append(
-                {"graphic_id": gid, "illustration_no": illus_no, "caption": caption}
-            )
+            entries.append({"graphic_id": gid, "illustration_no": illus_no, "caption": caption})
             i = max(j, i + 1)
             continue
         i += 1
@@ -218,7 +215,9 @@ def build_figures_store(index: list[dict], store_dir: str = str(_FIGURES_STORE_D
         metadatas=[
             {
                 "graphic_id": f.get("graphic_id", ""),
-                "illustration_no": f.get("illustration_no") if f.get("illustration_no") is not None else -1,
+                "illustration_no": (
+                    f.get("illustration_no") if f.get("illustration_no") is not None else -1
+                ),
                 "caption": f.get("caption", ""),
                 "section_title": f.get("section_title", ""),
                 "page": f.get("page", 0),
@@ -286,7 +285,9 @@ def _ref_from_fig(fig: dict, score: Optional[float] = None) -> dict:
     }
 
 
-def figures_for_sections(section_titles: list[str], index: list[dict], limit: int = 2) -> list[dict]:
+def figures_for_sections(
+    section_titles: list[str], index: list[dict], limit: int = 2
+) -> list[dict]:
     """Grounded section-link: figures whose parent section was retrieved."""
     by_section: dict[str, list[dict]] = {}
     for fig in index:
@@ -310,9 +311,7 @@ def search_figures(
     query: str, store: Any, k: int = 3, min_score: float = _DEFAULT_MIN_SCORE
 ) -> list[dict]:
     """Semantic caption search; returns only hits at/above the strict score floor."""
-    res = store.query(
-        query_texts=[query], n_results=k, include=["metadatas", "distances"]
-    )
+    res = store.query(query_texts=[query], n_results=k, include=["metadatas", "distances"])
     metas = res.get("metadatas", [[]])[0]
     dists = res.get("distances", [[]])[0]
     out: list[dict] = []

@@ -13,6 +13,7 @@ Pre-conditions (same as retrieval eval):
   python -m src.rag.ingest          # build the RAG store
   ANTHROPIC_API_KEY set in .env
 """
+
 import os
 import sys
 import types
@@ -53,9 +54,9 @@ def run_ragas_evaluation() -> dict:
 
     try:
         from langchain_anthropic import ChatAnthropic
-        from ragas.llms import LangchainLLMWrapper
-        from ragas.embeddings import LangchainEmbeddingsWrapper
         from langchain_community.embeddings import HuggingFaceEmbeddings
+        from ragas.embeddings import LangchainEmbeddingsWrapper
+        from ragas.llms import LangchainLLMWrapper
     except ImportError:
         return {
             "status": "SKIP — langchain-anthropic not installed",
@@ -84,15 +85,11 @@ def run_ragas_evaluation() -> dict:
     fault_map = load_fault_section_map(map_path)
 
     # Use Claude Haiku as the RAGAS judge LLM — cost-efficient for eval
-    llm = LangchainLLMWrapper(
-        ChatAnthropic(model="claude-haiku-4-5-20251001", api_key=api_key)
-    )
+    llm = LangchainLLMWrapper(ChatAnthropic(model="claude-haiku-4-5-20251001", api_key=api_key))
     # AnswerRelevancy needs an embeddings model. Reuse the same local
     # all-MiniLM-L6-v2 model the RAG store uses so RAGAS does not fall back
     # to OpenAI embeddings (which would require OPENAI_API_KEY).
-    embeddings = LangchainEmbeddingsWrapper(
-        HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-    )
+    embeddings = LangchainEmbeddingsWrapper(HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2"))
     metrics = [
         Faithfulness(llm=llm),
         AnswerRelevancy(llm=llm, embeddings=embeddings),
@@ -115,7 +112,9 @@ def run_ragas_evaluation() -> dict:
         try:
             rag = generate_repair_summary(fault_type, _EVAL_SEVERITY, chunks)
         except Exception as exc:
-            print(f"[ragas_eval] WARNING: generation failed for {fault_type}: {exc}", file=sys.stderr)
+            print(
+                f"[ragas_eval] WARNING: generation failed for {fault_type}: {exc}", file=sys.stderr
+            )
             continue
 
         # Ground truth: GT section titles joined as a reference answer
@@ -131,7 +130,9 @@ def run_ragas_evaluation() -> dict:
         per_sample_meta.append({"fault_type": fault_type, "n_chunks": len(chunks)})
 
     if not samples:
-        return {"status": "SKIP — generation failed for all fault types (check ANTHROPIC_API_KEY and RAG store)"}
+        return {
+            "status": "SKIP — generation failed for all fault types (check ANTHROPIC_API_KEY and RAG store)"
+        }
 
     dataset = EvaluationDataset(samples=samples)
     result = evaluate(dataset, metrics=metrics, llm=llm, embeddings=embeddings)

@@ -1,4 +1,5 @@
 """Tests for RAG output guardrails and their integration with generation."""
+
 import os
 from unittest.mock import patch
 
@@ -12,14 +13,20 @@ from src.rag.guardrails import (
     validate_repair_summary,
 )
 
-_CHUNKS = [{"section_title": "Low Power", "text": "Check the fuel filter. Torque the cap to 50 Nm."}]
+_CHUNKS = [
+    {"section_title": "Low Power", "text": "Check the fuel filter. Torque the cap to 50 Nm."}
+]
 _SOURCES = ["Low Power"]
 
 
 # ── Individual checks ─────────────────────────────────────────────────────────
 
+
 def test_extract_citations():
-    assert extract_citations("Do X. [Low Power] Then Y. [Fuel System]") == ["Low Power", "Fuel System"]
+    assert extract_citations("Do X. [Low Power] Then Y. [Fuel System]") == [
+        "Low Power",
+        "Fuel System",
+    ]
 
 
 def test_check_not_empty():
@@ -42,12 +49,18 @@ def test_check_citation_not_covered_is_accepted():
 
 def test_check_citation_general_knowledge_is_accepted():
     # An answer that openly draws on general knowledge needs no manual citation.
-    assert check_citation("[General knowledge] Bleed the fuel system before restart.", _SOURCES) is None
+    assert (
+        check_citation("[General knowledge] Bleed the fuel system before restart.", _SOURCES)
+        is None
+    )
 
 
 def test_check_grounded_specs_allowed_when_general_knowledge():
     # A spec the manual does not contain is fine when flagged as general knowledge.
-    assert check_grounded_specs("[General knowledge] Typical injector torque is 30 Nm.", _CHUNKS) is None
+    assert (
+        check_grounded_specs("[General knowledge] Typical injector torque is 30 Nm.", _CHUNKS)
+        is None
+    )
 
 
 def test_check_grounded_specs_supported():
@@ -62,8 +75,11 @@ def test_check_grounded_specs_unsupported():
 
 # ── Aggregate verdict ─────────────────────────────────────────────────────────
 
+
 def test_validate_passes_grounded_cited_summary():
-    verdict = validate_repair_summary("Check the fuel filter. Torque to 50 Nm. [Low Power]", _CHUNKS, _SOURCES)
+    verdict = validate_repair_summary(
+        "Check the fuel filter. Torque to 50 Nm. [Low Power]", _CHUNKS, _SOURCES
+    )
     assert verdict["passed"] is True
     assert verdict["issues"] == []
     assert "Low Power" in verdict["citations"]
@@ -77,11 +93,13 @@ def test_validate_fails_on_invented_spec_and_missing_citation():
 
 # ── Integration with generate_repair_summary ──────────────────────────────────
 
+
 def test_generate_attaches_guardrail_verdict():
     good = "Check the fuel filter. [Low Power]"
     with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "GUARDRAILS_STRICT": "false"}):
         with patch("src.rag.generate._generate_with_anthropic", return_value=good):
             from src.rag.generate import generate_repair_summary
+
             res = generate_repair_summary("Fuel", 20.0, _CHUNKS)
     assert res["guardrail"]["passed"] is True
 
@@ -91,6 +109,7 @@ def test_generate_strict_mode_raises_on_guardrail_failure():
     with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "GUARDRAILS_STRICT": "true"}):
         with patch("src.rag.generate._generate_with_anthropic", return_value=bad):
             from src.rag.generate import generate_repair_summary
+
             with pytest.raises(ValueError, match="guardrails"):
                 generate_repair_summary("Fuel", 20.0, _CHUNKS)
 
@@ -100,6 +119,7 @@ def test_generate_non_strict_keeps_failing_summary():
     with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a", "GUARDRAILS_STRICT": "false"}):
         with patch("src.rag.generate._generate_with_anthropic", return_value=bad):
             from src.rag.generate import generate_repair_summary
+
             res = generate_repair_summary("Fuel", 20.0, _CHUNKS)
     assert res["guardrail"]["passed"] is False
     assert res["repair_summary"] == bad  # advisory, not blocking

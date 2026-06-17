@@ -1,5 +1,6 @@
 """Unit tests for src/ml/predict.py — mock pipeline + model to avoid loading disk artifacts."""
-from unittest.mock import MagicMock, patch
+
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -69,14 +70,16 @@ def test_predict_fault_maps_all_label_indices():
         pipeline, clf, reg, encoder = _make_mock_artifacts(fault_idx=idx, severity=10.0)
         raw = np.zeros(N_FEATURES, dtype=np.float32)
         result = predict_fault(raw, pipeline, clf, reg, encoder)
-        assert result["fault_type"] == name, f"idx {idx} → expected '{name}', got '{result['fault_type']}'"
+        assert (
+            result["fault_type"] == name
+        ), f"idx {idx} → expected '{name}', got '{result['fault_type']}'"
 
 
 def test_predict_fault_input_is_reshaped():
     """predict_fault must accept a 1-D vector and reshape it internally."""
     pipeline, clf, reg, encoder = _make_mock_artifacts(fault_idx=3)
     raw = np.ones(N_FEATURES, dtype=np.float32)  # 1-D
-    result = predict_fault(raw, pipeline, clf, reg, encoder)
+    predict_fault(raw, pipeline, clf, reg, encoder)
     # pipeline.transform should have been called with a (1, N_FEATURES) array
     call_arg = pipeline.transform.call_args[0][0]
     assert call_arg.shape == (1, N_FEATURES)

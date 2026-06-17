@@ -10,6 +10,7 @@ immediately before each troubleshooting entry title. These IDs are the natural
 section boundary markers — more reliable than double-newline heuristics because
 the PDF extraction produces single newlines within content.
 """
+
 import re
 from typing import Any
 
@@ -159,11 +160,13 @@ def chunk_by_troubleshooting_entry(clean_pages: list[str]) -> list[dict]:
 
         body = "\n".join(body_parts).strip()
         if len(body) > 30:
-            chunks.append({
-                "section_title": title,
-                "text": f"{title}\n\n{body}",
-                "source": "Perkins 1104E/1106E Troubleshooting Manual",
-            })
+            chunks.append(
+                {
+                    "section_title": title,
+                    "text": f"{title}\n\n{body}",
+                    "source": "Perkins 1104E/1106E Troubleshooting Manual",
+                }
+            )
 
     return chunks
 
@@ -198,10 +201,7 @@ def build_chroma_store(
 
     collection.add(
         documents=[c["text"] for c in chunks],
-        metadatas=[
-            {"section_title": c["section_title"], "source": c["source"]}
-            for c in chunks
-        ],
+        metadatas=[{"section_title": c["section_title"], "source": c["source"]} for c in chunks],
         ids=[f"chunk_{i:04d}" for i in range(len(chunks))],
     )
     return collection
@@ -258,9 +258,9 @@ def ingest_pdf(
 
 if __name__ == "__main__":
     from src.data.constants import REPO_ROOT
+
     pdf_path = str(
-        REPO_ROOT / "data" / "manual" /
-        "Perkins Troubleshooting 1104E and 1106E Engines.pdf"
+        REPO_ROOT / "data" / "manual" / "Perkins Troubleshooting 1104E and 1106E Engines.pdf"
     )
     store_dir = str(REPO_ROOT / "rag_store")
 
@@ -270,7 +270,11 @@ if __name__ == "__main__":
     print(f"Store location : {store_dir}")
 
     low_power = next(
-        (c for c in chunks if "Low Power" in c["section_title"] or "low power" in c["section_title"].lower()),
+        (
+            c
+            for c in chunks
+            if "Low Power" in c["section_title"] or "low power" in c["section_title"].lower()
+        ),
         None,
     )
     if low_power:

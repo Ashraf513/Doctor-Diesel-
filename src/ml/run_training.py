@@ -14,6 +14,7 @@ Outputs (all in src/ml/models/):
     xgb_classifier.pkl   xgb_regressor.pkl
     comparison_table.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -63,8 +64,8 @@ def load_splits(noise_level: str) -> dict:
     result = {k: data[k] for k in data.files}
     # Apply pipeline to raw feature arrays (pipeline was fit on train only)
     result["X_train"] = pipeline.transform(result["X_train"])
-    result["X_val"]   = pipeline.transform(result["X_val"])
-    result["X_test"]  = pipeline.transform(result["X_test"])
+    result["X_val"] = pipeline.transform(result["X_val"])
+    result["X_test"] = pipeline.transform(result["X_test"])
     return result
 
 
@@ -121,7 +122,9 @@ def main() -> None:
     ys_val = splits["y_sev_val"]
     classes = [str(c) for c in splits["classes"]]
 
-    print(f"Loaded splits — train shape: {X_train.shape}  val shape: {X_val.shape}  classes: {classes}")
+    print(
+        f"Loaded splits — train shape: {X_train.shape}  val shape: {X_val.shape}  classes: {classes}"
+    )
 
     comparison: dict[str, dict] = {}
 
@@ -134,7 +137,9 @@ def main() -> None:
     ys_train_fault = ys_train[fault_mask_train]
     X_val_fault = X_val[fault_mask_val]
     ys_val_fault = ys_val[fault_mask_val]
-    print(f"Regressor training on fault-only rows: {X_train_fault.shape[0]} train / {X_val_fault.shape[0]} val")
+    print(
+        f"Regressor training on fault-only rows: {X_train_fault.shape[0]} train / {X_val_fault.shape[0]} val"
+    )
 
     # --- Random Forest ----------------------------------------------------------
     if not args.skip_rf:
@@ -156,7 +161,9 @@ def main() -> None:
     save_model(xgb_clf, "xgb_classifier.pkl")
 
     print("Training XGBoost regressor (fault rows only, with val early stopping) ...")
-    xgb_reg = train_xgb_regressor(X_train_fault, ys_train_fault, X_val=X_val_fault, y_val=ys_val_fault)
+    xgb_reg = train_xgb_regressor(
+        X_train_fault, ys_train_fault, X_val=X_val_fault, y_val=ys_val_fault
+    )
     save_model(xgb_reg, "xgb_regressor.pkl")
 
     comparison["XGBoost"] = _test_metrics("XGBoost", xgb_clf, xgb_reg, splits, classes)

@@ -19,6 +19,7 @@ types so the same callable works for a LangChain StructuredTool and an MCP call.
 TOOL_SPECS holds the name → {description, input_schema} metadata in one place, so
 the agent and the MCP server advertise identical tools.
 """
+
 from __future__ import annotations
 
 from typing import Callable
@@ -41,7 +42,11 @@ TOOL_SPECS: dict[str, dict] = {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Free-text technical query"},
-                "k": {"type": "integer", "description": "Max sections to return (default 5)", "default": 5},
+                "k": {
+                    "type": "integer",
+                    "description": "Max sections to return (default 5)",
+                    "default": 5,
+                },
             },
             "required": ["query"],
         },
@@ -60,7 +65,11 @@ TOOL_SPECS: dict[str, dict] = {
                     "enum": ["Compression", "Fuel", "Intake", "Normal"],
                     "description": "Diagnosed fault type",
                 },
-                "severity": {"type": "number", "description": "Fault severity percentage (0-100)", "default": 0.0},
+                "severity": {
+                    "type": "number",
+                    "description": "Fault severity percentage (0-100)",
+                    "default": 0.0,
+                },
             },
             "required": ["fault_type"],
         },
@@ -139,7 +148,10 @@ def build_tools(artifacts: dict) -> dict[str, Callable]:
 
         chunks = retrieve_for_fault(fault_type, artifacts["fault_map"], artifacts["store"], k=5)
         if not chunks:
-            return {"repair_summary": f"No manual sections found for fault '{fault_type}'.", "sources": []}
+            return {
+                "repair_summary": f"No manual sections found for fault '{fault_type}'.",
+                "sources": [],
+            }
         result = generate_repair_summary(fault_type, severity, chunks)
         return {"repair_summary": result["repair_summary"], "sources": result["sources"]}
 

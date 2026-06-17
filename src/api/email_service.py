@@ -18,6 +18,7 @@ Environment variables:
     ALERT_EMAIL_FROM      sender address (defaults to SMTP_USER)
     ALERT_EMAIL_TO        comma-separated recipient list
 """
+
 import logging
 import os
 import smtplib

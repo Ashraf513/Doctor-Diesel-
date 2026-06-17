@@ -13,6 +13,7 @@ is returned unchanged and the write proceeds — logging must never crash a requ
 The Presidio engines are heavy (they load a spaCy model), so they are created
 lazily on first use and cached for the process lifetime.
 """
+
 import logging
 import os
 
@@ -35,6 +36,7 @@ def _engines():
     if _analyzer is None or _anonymizer is None:
         from presidio_analyzer import AnalyzerEngine
         from presidio_anonymizer import AnonymizerEngine
+
         _analyzer = AnalyzerEngine()
         _anonymizer = AnonymizerEngine()
     return _analyzer, _anonymizer

@@ -4,6 +4,7 @@ Pure-logic and schema tests run always. Tests that need the generated artifacts
 (`python -m src.rag.figures`) skip cleanly when those are absent, mirroring how the
 RAG tests treat a possibly-missing store.
 """
+
 import json
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -22,12 +23,30 @@ from src.rag.ingest import assign_sections_to_pages
 # ── Synthetic fixtures ────────────────────────────────────────────────────────
 
 _INDEX = [
-    {"graphic_id": "g001", "illustration_no": 1, "caption": "Schematic for the fuel injection pump",
-     "section_title": "Engine Wiring", "page": 25, "image_file": "g001.jpg"},
-    {"graphic_id": "g002", "illustration_no": 2, "caption": "Typical sensor locations",
-     "section_title": "Sensors and Electrical", "page": 19, "image_file": "g002.jpg"},
-    {"graphic_id": "g003", "illustration_no": 3, "caption": "Oil pressure map",
-     "section_title": "Engine Wiring", "page": 88, "image_file": "g003.jpg"},
+    {
+        "graphic_id": "g001",
+        "illustration_no": 1,
+        "caption": "Schematic for the fuel injection pump",
+        "section_title": "Engine Wiring",
+        "page": 25,
+        "image_file": "g001.jpg",
+    },
+    {
+        "graphic_id": "g002",
+        "illustration_no": 2,
+        "caption": "Typical sensor locations",
+        "section_title": "Sensors and Electrical",
+        "page": 19,
+        "image_file": "g002.jpg",
+    },
+    {
+        "graphic_id": "g003",
+        "illustration_no": 3,
+        "caption": "Oil pressure map",
+        "section_title": "Engine Wiring",
+        "page": 88,
+        "image_file": "g003.jpg",
+    },
 ]
 
 _PAGE_TEXT = """RENR2696-01
@@ -43,6 +62,7 @@ Some following body text that is not a caption.
 
 # ── Caption parsing ───────────────────────────────────────────────────────────
 
+
 def test_parse_page_captions_extracts_gid_and_caption():
     entries = _parse_page_captions(_PAGE_TEXT)
     assert len(entries) == 1
@@ -57,6 +77,7 @@ def test_parse_page_captions_handles_no_figures():
 
 
 # ── Section-link lookup ───────────────────────────────────────────────────────
+
 
 def test_figures_for_sections_returns_matches():
     out = figures_for_sections(["Sensors and Electrical"], _INDEX, limit=5)
@@ -75,6 +96,7 @@ def test_figures_for_sections_unknown_section_is_empty():
 
 
 # ── Semantic search (mocked store) ────────────────────────────────────────────
+
 
 def _mock_store(metas, dists):
     store = MagicMock()
@@ -99,6 +121,7 @@ def test_search_figures_empty_when_all_weak():
 
 
 # ── Combined matcher ──────────────────────────────────────────────────────────
+
 
 def test_match_figures_dedups_semantic_and_section():
     # Semantic returns g001; section-link for "Engine Wiring" also contains g001 — no dup.
@@ -133,6 +156,7 @@ def test_ref_from_fig_shapes_url_and_score():
 
 # ── Page→section mapping (shared helper) ──────────────────────────────────────
 
+
 def test_assign_sections_to_pages_tracks_active_section():
     pages = [
         "i01798135\nLow Power/Poor or No Response to Throttle\nProbable Cause:\nbody",
@@ -147,13 +171,18 @@ def test_assign_sections_to_pages_tracks_active_section():
 
 # ── Schema defaults ───────────────────────────────────────────────────────────
 
+
 def test_response_schemas_default_figures_empty():
     from src.api.schemas import AskResponse, DiagnosisResult
 
     assert AskResponse(answer="x").figures == []
     diag = DiagnosisResult(
-        fault_type="Normal", confidence=0.9, severity=0.0,
-        urgency="NONE", repair_summary="ok", sources=[],
+        fault_type="Normal",
+        confidence=0.9,
+        severity=0.0,
+        urgency="NONE",
+        repair_summary="ok",
+        sources=[],
     )
     assert diag.figures == []
 
@@ -165,7 +194,9 @@ _INDEX_PATH = _REPO / "data" / "manual" / "figures_index.json"
 _FIGURES_DIR = _REPO / "src" / "api" / "static" / "figures"
 
 
-@pytest.mark.skipif(not _INDEX_PATH.exists(), reason="figures not built (run python -m src.rag.figures)")
+@pytest.mark.skipif(
+    not _INDEX_PATH.exists(), reason="figures not built (run python -m src.rag.figures)"
+)
 def test_built_index_images_exist_on_disk():
     index = json.loads(_INDEX_PATH.read_text(encoding="utf-8"))
     assert len(index) > 0

@@ -6,6 +6,7 @@ Feature layout in the 60-dim vector:
   [12:36] — harmonic amplitudes (A_k1..24)
   [36:60] — harmonic phases (P_k1..24)
 """
+
 import torch
 import torch.nn as nn
 

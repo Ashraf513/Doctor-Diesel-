@@ -14,6 +14,7 @@ pipeline on TRAIN ONLY, and persists:
     data/processed/splits_manifest.json shapes, class proportions, config
 Everything downstream (pdm-ml-engineer) loads these artifacts.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,6 +27,7 @@ import numpy as np
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv(override=True)
 except Exception:
     pass
@@ -53,7 +55,9 @@ SEED = 42
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Seal splits + fit preprocessing pipeline (Phase 1).")
-    ap.add_argument("--noise", default=PRIMARY_NOISE_LEVEL, help="dB level, e.g. 60dB (default: primary)")
+    ap.add_argument(
+        "--noise", default=PRIMARY_NOISE_LEVEL, help="dB level, e.g. 60dB (default: primary)"
+    )
     ap.add_argument("--pca", action="store_true", help="add PCA (0.95 variance) after scaling")
     ap.add_argument("--csv-dir", default=str(DATA_DIR / "csv"), help="dir of labeled training CSVs")
     args = ap.parse_args()
@@ -68,9 +72,9 @@ def main() -> None:
     assert X.shape[1] == N_FEATURES, f"expected {N_FEATURES} features, got {X.shape[1]}"
 
     y_enc, encoder = encode_fault_labels(y_fault)
-    (X_tr, X_val, X_te,
-     yf_tr, yf_val, yf_te,
-     ys_tr, ys_val, ys_te) = make_stratified_splits(X, y_enc, y_sev, seed=SEED)
+    X_tr, X_val, X_te, yf_tr, yf_val, yf_te, ys_tr, ys_val, ys_te = make_stratified_splits(
+        X, y_enc, y_sev, seed=SEED
+    )
 
     # Fit pipeline on TRAIN ONLY (no leakage). Save raw arrays to NPZ so the
     # pipeline is the single transformation point at both training and inference.
@@ -97,9 +101,15 @@ def main() -> None:
     npz_path = processed_dir / f"splits_{args.noise}.npz"
     np.savez_compressed(
         npz_path,
-        X_train=X_tr, X_val=X_val, X_test=X_te,
-        y_fault_train=yf_tr, y_fault_val=yf_val, y_fault_test=yf_te,
-        y_sev_train=ys_tr, y_sev_val=ys_val, y_sev_test=ys_te,
+        X_train=X_tr,
+        X_val=X_val,
+        X_test=X_te,
+        y_fault_train=yf_tr,
+        y_fault_val=yf_val,
+        y_fault_test=yf_te,
+        y_sev_train=ys_tr,
+        y_sev_val=ys_val,
+        y_sev_test=ys_te,
         feature_cols=np.array(feature_cols, dtype=object),
         classes=np.array(encoder.classes_, dtype=object),
     )
@@ -129,8 +139,10 @@ def main() -> None:
     with open(processed_dir / "splits_manifest.json", "w") as f:
         json.dump(manifest, f, indent=2)
 
-    print(f"Splits: train={len(X_tr)} val={len(X_val)} test={len(X_te)} "
-          f"| features {X.shape[1]} -> {n_features_out} after pipeline (pca={args.pca})")
+    print(
+        f"Splits: train={len(X_tr)} val={len(X_val)} test={len(X_te)} "
+        f"| features {X.shape[1]} -> {n_features_out} after pipeline (pca={args.pca})"
+    )
     print(f"Train class proportions: {manifest['class_proportions']['train']}")
     print(f"Saved: {pipeline_path}, {encoder_path}, {npz_path}")
     print("Phase 1 gate ready. Hand off to pdm-ml-engineer (Phase 2).")

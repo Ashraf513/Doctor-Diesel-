@@ -2,6 +2,7 @@
 Tests for auth flow, role filtering, and audit log append.
 All tests use a temp SQLite DB and temp audit file — no shared state.
 """
+
 import json
 import os
 import tempfile
@@ -24,8 +25,8 @@ from src.api.auth import create_access_token, hash_password, verify_password
 from src.api.db import create_user, init_db
 from src.api.main import app
 
-
 # ── Fixtures ──────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture(autouse=True)
 def fresh_db(tmp_path):
@@ -35,8 +36,8 @@ def fresh_db(tmp_path):
     os.environ["USERS_DB_PATH"] = str(db)
     os.environ["AUDIT_LOG_PATH"] = str(audit)
 
-    import src.api.db as db_mod
     import src.api.admin as admin_mod
+    import src.api.db as db_mod
     import src.api.main as main_mod
 
     db_mod._DB_PATH = db
@@ -68,6 +69,7 @@ def _auth(token: str) -> dict:
 
 # ── Password hashing ──────────────────────────────────────────────────────────
 
+
 def test_hash_and_verify_password():
     h = hash_password("secret")
     assert verify_password("secret", h)
@@ -80,8 +82,10 @@ def test_different_passwords_have_different_hashes():
 
 # ── JWT ───────────────────────────────────────────────────────────────────────
 
+
 def test_create_and_decode_token():
     from src.api.auth import decode_token
+
     token = create_access_token(1, "alice", "engineer")
     claims = decode_token(token)
     assert claims["user_id"] == 1
@@ -91,7 +95,9 @@ def test_create_and_decode_token():
 
 def test_tampered_token_raises_401():
     from fastapi import HTTPException
+
     from src.api.auth import decode_token
+
     token = create_access_token(1, "alice", "engineer") + "x"
     with pytest.raises(HTTPException) as exc_info:
         decode_token(token)
@@ -99,6 +105,7 @@ def test_tampered_token_raises_401():
 
 
 # ── Login endpoint ────────────────────────────────────────────────────────────
+
 
 def test_login_returns_token_and_role(client):
     r = client.post("/auth/login", json={"username": "eng", "password": "engpass"})
@@ -120,6 +127,7 @@ def test_login_unknown_user_returns_401(client):
 
 
 # ── Self-registration (privilege-escalation guard, finding C-1) ────────────────
+
 
 def test_register_creates_operator(client):
     r = client.post(
@@ -153,6 +161,7 @@ def test_register_rejects_short_password(client):
 
 # ── /auth/me ──────────────────────────────────────────────────────────────────
 
+
 def test_me_returns_current_user(client):
     token = _token(client, "eng", "engpass")
     r = client.get("/auth/me", headers=_auth(token))
@@ -168,6 +177,7 @@ def test_me_without_token_returns_401(client):
 
 # ── Health probes (no auth) ───────────────────────────────────────────────────
 
+
 def test_health_requires_no_token(client):
     assert client.get("/health").status_code == 200
 
@@ -178,6 +188,7 @@ def test_health_ready_requires_no_token(client):
 
 
 # ── /predict auth guard ───────────────────────────────────────────────────────
+
 
 def test_predict_without_token_returns_401(client):
     r = client.post("/predict", json={"features": [0.0] * 84})
@@ -190,6 +201,7 @@ def test_diagnose_without_token_returns_401(client):
 
 
 # ── Admin — role enforcement ──────────────────────────────────────────────────
+
 
 def test_admin_users_requires_manager(client):
     eng_token = _token(client, "eng", "engpass")
@@ -246,6 +258,7 @@ def test_admin_deactivate_nonexistent_user(client):
 
 # ── Audit log ─────────────────────────────────────────────────────────────────
 
+
 def test_audit_returns_empty_when_no_log(client):
     mgr_token = _token(client, "mgr", "mgrpass")
     r = client.get("/admin/audit", headers=_auth(mgr_token))
@@ -256,10 +269,26 @@ def test_audit_returns_empty_when_no_log(client):
 def test_audit_returns_written_entries(client, tmp_path):
     audit_path = Path(os.environ["AUDIT_LOG_PATH"])
     entries = [
-        {"timestamp": "2026-06-13T10:00:00Z", "endpoint": "/diagnose", "username": "eng",
-         "role": "engineer", "fault_type": "Compression", "severity": 22.5, "urgency": "HIGH", "latency_ms": 120.0},
-        {"timestamp": "2026-06-13T10:01:00Z", "endpoint": "/predict", "username": "op",
-         "role": "operator", "fault_type": "Normal", "severity": 0.0, "urgency": None, "latency_ms": 45.0},
+        {
+            "timestamp": "2026-06-13T10:00:00Z",
+            "endpoint": "/diagnose",
+            "username": "eng",
+            "role": "engineer",
+            "fault_type": "Compression",
+            "severity": 22.5,
+            "urgency": "HIGH",
+            "latency_ms": 120.0,
+        },
+        {
+            "timestamp": "2026-06-13T10:01:00Z",
+            "endpoint": "/predict",
+            "username": "op",
+            "role": "operator",
+            "fault_type": "Normal",
+            "severity": 0.0,
+            "urgency": None,
+            "latency_ms": 45.0,
+        },
     ]
     with open(audit_path, "w") as f:
         for e in entries:
@@ -274,10 +303,36 @@ def test_audit_returns_written_entries(client, tmp_path):
 def test_audit_filter_by_role(client):
     audit_path = Path(os.environ["AUDIT_LOG_PATH"])
     with open(audit_path, "w") as f:
-        f.write(json.dumps({"endpoint": "/diagnose", "role": "engineer", "fault_type": "Fuel",
-                             "username": "eng", "severity": 10.0, "urgency": "HIGH", "latency_ms": 80.0, "timestamp": "t"}) + "\n")
-        f.write(json.dumps({"endpoint": "/predict", "role": "operator", "fault_type": "Normal",
-                             "username": "op", "severity": 0.0, "urgency": None, "latency_ms": 30.0, "timestamp": "t"}) + "\n")
+        f.write(
+            json.dumps(
+                {
+                    "endpoint": "/diagnose",
+                    "role": "engineer",
+                    "fault_type": "Fuel",
+                    "username": "eng",
+                    "severity": 10.0,
+                    "urgency": "HIGH",
+                    "latency_ms": 80.0,
+                    "timestamp": "t",
+                }
+            )
+            + "\n"
+        )
+        f.write(
+            json.dumps(
+                {
+                    "endpoint": "/predict",
+                    "role": "operator",
+                    "fault_type": "Normal",
+                    "username": "op",
+                    "severity": 0.0,
+                    "urgency": None,
+                    "latency_ms": 30.0,
+                    "timestamp": "t",
+                }
+            )
+            + "\n"
+        )
 
     mgr_token = _token(client, "mgr", "mgrpass")
     r = client.get("/admin/audit?role=engineer", headers=_auth(mgr_token))
@@ -293,6 +348,7 @@ def test_audit_requires_manager(client):
 
 
 # ── Refresh-token pattern (access + refresh, with rotation) ───────────────────
+
 
 def _refresh_token(client, username: str, password: str) -> str:
     r = client.post("/auth/login", json={"username": username, "password": password})
@@ -357,9 +413,11 @@ def test_refresh_preserves_role(client):
 
 # ── JWT invalidation / blacklist ──────────────────────────────────────────────
 
+
 def test_revoke_jti_roundtrip():
     """is_jti_revoked reflects a prior revoke_jti for the same jti."""
     from src.api.db import is_jti_revoked, revoke_jti
+
     db = Path(os.environ["USERS_DB_PATH"])
     assert is_jti_revoked("jti-abc", db) is False
     revoke_jti("jti-abc", expires_at=None, db_path=db)
@@ -368,8 +426,9 @@ def test_revoke_jti_roundtrip():
 
 def test_purge_expired_revocations_removes_only_expired():
     from src.api.db import is_jti_revoked, purge_expired_revocations, revoke_jti
+
     db = Path(os.environ["USERS_DB_PATH"])
-    revoke_jti("expired-jti", expires_at=1, db_path=db)          # 1970 → expired
+    revoke_jti("expired-jti", expires_at=1, db_path=db)  # 1970 → expired
     revoke_jti("future-jti", expires_at=4_102_444_800, db_path=db)  # year 2100
     removed = purge_expired_revocations(db)
     assert removed == 1
@@ -406,6 +465,7 @@ def test_logout_does_not_affect_other_tokens(client):
 
 # ── Admin stats ───────────────────────────────────────────────────────────────
 
+
 def test_admin_stats_returns_empty_when_no_log(client):
     mgr_token = _token(client, "mgr", "mgrpass")
     r = client.get("/admin/stats", headers=_auth(mgr_token))
@@ -419,10 +479,20 @@ def test_admin_stats_returns_empty_when_no_log(client):
 def test_admin_stats_aggregates_correctly(client):
     audit_path = Path(os.environ["AUDIT_LOG_PATH"])
     entries = [
-        {"timestamp": "2026-06-14T10:00:00Z", "endpoint": "/predict",
-         "fault_type": "Normal", "latency_ms": 50.0, "role": "operator"},
-        {"timestamp": "2026-06-14T11:00:00Z", "endpoint": "/diagnose",
-         "fault_type": "Fuel", "latency_ms": 120.0, "role": "engineer"},
+        {
+            "timestamp": "2026-06-14T10:00:00Z",
+            "endpoint": "/predict",
+            "fault_type": "Normal",
+            "latency_ms": 50.0,
+            "role": "operator",
+        },
+        {
+            "timestamp": "2026-06-14T11:00:00Z",
+            "endpoint": "/diagnose",
+            "fault_type": "Fuel",
+            "latency_ms": 120.0,
+            "role": "engineer",
+        },
     ]
     with open(audit_path, "w") as f:
         for e in entries:
@@ -448,6 +518,7 @@ def test_admin_stats_days_parameter(client):
     audit_path = Path(os.environ["AUDIT_LOG_PATH"])
     # One old entry (60 days ago), one recent
     from datetime import timedelta
+
     old_ts = (datetime.now(timezone.utc) - timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
     new_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     entries = [

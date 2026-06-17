@@ -14,9 +14,9 @@ Endpoints:
     POST /admin/model/activate          swap active model version
     GET  /admin/model/compare           per-version audit stats
 """
+
 import json
 import os
-import uuid
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,17 +24,15 @@ from pathlib import Path
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
 
 from src.api.auth import require_role
-from src.api.db import create_user, deactivate_user, get_user_by_id, list_users
-from src.api.schemas import FeedbackRecord, LabelCorrection, UncertainSample, UserCreate, UserRecord
+from src.api.db import create_user, deactivate_user, list_users
+from src.api.schemas import LabelCorrection, UncertainSample, UserCreate, UserRecord
 from src.data.constants import REPO_ROOT
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 _manager_only = require_role("manager")
 
-_AUDIT_PATH = Path(
-    os.environ.get("AUDIT_LOG_PATH", str(REPO_ROOT / "data" / "audit.jsonl"))
-)
+_AUDIT_PATH = Path(os.environ.get("AUDIT_LOG_PATH", str(REPO_ROOT / "data" / "audit.jsonl")))
 
 _AUDIT_READ_CAP = 50_000
 
@@ -60,6 +58,7 @@ def _read_jsonl_tail(path: Path, max_lines: int = _AUDIT_READ_CAP) -> list[dict]
 
 # ── User management ───────────────────────────────────────────────────────────
 
+
 @router.get("/users", response_model=list[UserRecord])
 def list_all_users(
     _: dict = Depends(_manager_only),
@@ -75,8 +74,8 @@ def create_new_user(
     _: dict = Depends(_manager_only),
 ) -> UserRecord:
     """Create a new user. Manager only."""
-    import bcrypt as _bcrypt
     from src.api.auth import hash_password
+
     try:
         user = create_user(body.username, hash_password(body.password), body.role)
     except ValueError as exc:
@@ -91,10 +90,13 @@ def deactivate(
 ) -> None:
     """Soft-delete a user (sets is_active=0). Manager only."""
     if not deactivate_user(user_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User {user_id} not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"User {user_id} not found"
+        )
 
 
 # ── Audit log ─────────────────────────────────────────────────────────────────
+
 
 @router.get("/audit")
 def get_audit_log(
@@ -103,7 +105,9 @@ def get_audit_log(
     offset: int = Query(default=0, ge=0, description="Most-recent-first entries to skip"),
     role: str | None = Query(default=None, description="Filter by role"),
     fault_type: str | None = Query(default=None, description="Filter by fault_type"),
-    endpoint: str | None = Query(default=None, description="Filter by endpoint (/predict or /diagnose)"),
+    endpoint: str | None = Query(
+        default=None, description="Filter by endpoint (/predict or /diagnose)"
+    ),
     _: dict = Depends(_manager_only),
 ) -> list[dict]:
     """Return a page of audit log entries (newest first) with optional filters.
@@ -117,17 +121,19 @@ def get_audit_log(
 
     all_entries = _read_jsonl_tail(_AUDIT_PATH)
     entries = [
-        e for e in all_entries
+        e
+        for e in all_entries
         if (not role or e.get("role") == role)
         and (not fault_type or e.get("fault_type") == fault_type)
         and (not endpoint or e.get("endpoint") == endpoint)
     ]
     response.headers["X-Total-Count"] = str(len(entries))
     # Newest first, then apply the page window.
-    return entries[::-1][offset:offset + limit]
+    return entries[::-1][offset : offset + limit]
 
 
 # ── Dashboard stats ───────────────────────────────────────────────────────────
+
 
 @router.get("/stats")
 def get_stats(
@@ -190,6 +196,7 @@ def get_stats(
 
 
 # ── Severity trend ────────────────────────────────────────────────────────────
+
 
 @router.get("/trends")
 def get_severity_trends(
@@ -269,7 +276,7 @@ def get_feedback(
         "detractors": detractors,
         "limit": limit,
         "offset": offset,
-        "records": records[::-1][offset:offset + limit],
+        "records": records[::-1][offset : offset + limit],
     }
 
 
@@ -283,7 +290,9 @@ _UNCERTAIN_PATH = Path(
 @router.get("/uncertain", response_model=list[UncertainSample])
 def get_uncertain_queue(
     response: Response,
-    unlabelled_only: bool = Query(default=True, description="Return only samples without corrected_label"),
+    unlabelled_only: bool = Query(
+        default=True, description="Return only samples without corrected_label"
+    ),
     limit: int = Query(default=50, ge=1, le=500, description="Page size"),
     offset: int = Query(default=0, ge=0, description="Entries to skip (FIFO order)"),
     _: dict = Depends(_manager_only),
@@ -310,7 +319,7 @@ def get_uncertain_queue(
                 continue
             samples.append(s)
     response.headers["X-Total-Count"] = str(len(samples))
-    return [UncertainSample(**s) for s in samples[offset:offset + limit]]
+    return [UncertainSample(**s) for s in samples[offset : offset + limit]]
 
 
 @router.post("/uncertain/{sample_id}/label", response_model=UncertainSample)
@@ -321,6 +330,7 @@ def label_uncertain_sample(
 ) -> UncertainSample:
     """Assign a corrected label to an uncertain sample. Manager only."""
     from src.data.constants import FAULT_LABEL_MAP
+
     valid_labels = set(FAULT_LABEL_MAP.values())
     if body.corrected_label not in valid_labels:
         raise HTTPException(
@@ -328,7 +338,9 @@ def label_uncertain_sample(
             detail=f"Invalid label '{body.corrected_label}'. Must be one of {sorted(valid_labels)}",
         )
     if not _UNCERTAIN_PATH.exists():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No uncertain queue found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No uncertain queue found"
+        )
 
     updated: UncertainSample | None = None
     updated_lines: list[str] = []
@@ -352,7 +364,9 @@ def label_uncertain_sample(
                 updated_lines.append(line)
 
     if updated is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Sample '{sample_id}' not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Sample '{sample_id}' not found"
+        )
 
     with open(_UNCERTAIN_PATH, "w", encoding="utf-8") as f:
         f.writelines(updated_lines)
@@ -391,7 +405,9 @@ def activate_model_version(
     """Swap the active model version in the manifest. Takes effect on next server restart. Manager only."""
     version = body.get("version")
     if not version:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="'version' field required")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="'version' field required"
+        )
     manifest = _load_manifest()
     if version not in manifest.get("versions", {}):
         raise HTTPException(
@@ -400,7 +416,10 @@ def activate_model_version(
         )
     manifest["active"] = version
     _save_manifest(manifest)
-    return {"active": version, "message": "Manifest updated. Restart the server to load the new version."}
+    return {
+        "active": version,
+        "message": "Manifest updated. Restart the server to load the new version.",
+    }
 
 
 @router.get("/model/compare")
@@ -413,7 +432,9 @@ def compare_model_versions(
         return {"window_days": days, "versions": {}}
 
     cutoff = datetime.now(timezone.utc).timestamp() - (days * 86400)
-    version_data: dict[str, dict] = defaultdict(lambda: {"count": 0, "confidences": [], "latencies": []})
+    version_data: dict[str, dict] = defaultdict(
+        lambda: {"count": 0, "confidences": [], "latencies": []}
+    )
 
     for entry in _read_jsonl_tail(_AUDIT_PATH):
         ts_str = entry.get("timestamp", "")

@@ -1,4 +1,3 @@
-import asyncio
 import json
 import logging
 import os
@@ -33,6 +32,7 @@ from slowapi.util import get_remote_address
 
 try:
     from dotenv import load_dotenv
+
     # override=False so real environment variables (e.g. container/secret-manager
     # injected) take precedence over any .env file on disk (audit M-4).
     load_dotenv(override=False)
@@ -50,12 +50,10 @@ from src.api.auth import (
     hash_password,
     require_role,
 )
-from src.api.db import create_user, init_db, revoke_jti
 from src.api.config import get_settings
+from src.api.db import create_user, init_db, revoke_jti
 from src.api.email_service import send_high_urgency_alert
 from src.api.redaction import redact_entry
-
-_settings = get_settings()
 from src.api.schemas import (
     AgentAskResponse,
     AskRequest,
@@ -65,15 +63,13 @@ from src.api.schemas import (
     BatchPredictionResult,
     DiagnosisFeedback,
     DiagnosisResult,
-    FeatureVector,
     FaultPrediction,
+    FeatureVector,
     JobStatusResponse,
-    LabelCorrection,
     RefreshRequest,
     SpeakRequest,
     Token,
     TranscriptionResponse,
-    UncertainSample,
     UserInfo,
     UserLogin,
     UserRegister,
@@ -83,18 +79,28 @@ from src.data.constants import REPO_ROOT
 from src.integration.supervisor import run_diagnosis
 from src.ml.predict import load_inference_artifacts, predict_fault
 
+_settings = get_settings()
+
 _AUDIT_PATH = Path(os.environ.get("AUDIT_LOG_PATH", str(REPO_ROOT / "data" / "audit.jsonl")))
-_FEEDBACK_PATH = Path(os.environ.get("FEEDBACK_LOG_PATH", str(REPO_ROOT / "data" / "feedback.jsonl")))
-_UNCERTAIN_PATH = Path(os.environ.get("UNCERTAIN_QUEUE_PATH", str(REPO_ROOT / "data" / "uncertain_queue.jsonl")))
+_FEEDBACK_PATH = Path(
+    os.environ.get("FEEDBACK_LOG_PATH", str(REPO_ROOT / "data" / "feedback.jsonl"))
+)
+_UNCERTAIN_PATH = Path(
+    os.environ.get("UNCERTAIN_QUEUE_PATH", str(REPO_ROOT / "data" / "uncertain_queue.jsonl"))
+)
+
 
 def _configure_logging() -> None:
     try:
         from pythonjsonlogger.json import JsonFormatter
+
         handler = logging.StreamHandler()
-        handler.setFormatter(JsonFormatter(
-            fmt="%(asctime)s %(levelname)s %(name)s %(message)s",
-            datefmt="%Y-%m-%dT%H:%M:%S",
-        ))
+        handler.setFormatter(
+            JsonFormatter(
+                fmt="%(asctime)s %(levelname)s %(name)s %(message)s",
+                datefmt="%Y-%m-%dT%H:%M:%S",
+            )
+        )
         root = logging.getLogger()
         root.handlers.clear()
         root.addHandler(handler)
@@ -104,6 +110,7 @@ def _configure_logging() -> None:
             format="%(asctime)s %(levelname)s %(name)s %(message)s",
             level=logging.INFO,
         )
+
 
 _configure_logging()
 logger = logging.getLogger("diesel_pdm.api")
@@ -120,7 +127,9 @@ _OPTIONAL_ENV_VARS = ["LANGSMITH_API_KEY"]
 def _validate_env() -> None:
     missing = [f"  {var}: {hint}" for var, hint in _REQUIRED_ENV_VARS if not os.environ.get(var)]
     if missing:
-        raise RuntimeError("STARTUP FAILED — missing required environment variables:\n" + "\n".join(missing))
+        raise RuntimeError(
+            "STARTUP FAILED — missing required environment variables:\n" + "\n".join(missing)
+        )
     for var in _OPTIONAL_ENV_VARS:
         if not os.environ.get(var):
             logger.warning("Optional env var %s not set — related feature disabled", var)
@@ -166,7 +175,11 @@ async def lifespan(app: FastAPI):
     _artifacts["reg"] = reg
     _artifacts["encoder"] = encoder
     _artifacts["version_info"] = version_info
-    logger.info("ML artifacts loaded (model=%s clf=%s).", version_info["model_name"], version_info["clf_hash"])
+    logger.info(
+        "ML artifacts loaded (model=%s clf=%s).",
+        version_info["model_name"],
+        version_info["clf_hash"],
+    )
 
     store_dir = os.environ.get("RAG_STORE_DIR", str(REPO_ROOT / "rag_store"))
     map_path = os.environ.get("FAULT_MAP_PATH", str(REPO_ROOT / "data" / "fault_section_map.json"))
@@ -174,6 +187,7 @@ async def lifespan(app: FastAPI):
         try:
             from src.rag.ingest import load_chroma_store
             from src.rag.retrieve import load_fault_section_map
+
             _artifacts["store"] = load_chroma_store(store_dir)
             _artifacts["fault_map"] = load_fault_section_map(map_path)
             logger.info("RAG store loaded (%s).", store_dir)
@@ -182,11 +196,18 @@ async def lifespan(app: FastAPI):
 
     # Manual figures (diagrams attached to answers). Naturally inert until the
     # figure store is built via `python -m src.rag.figures`.
-    figures_store_dir = os.environ.get("FIGURES_STORE_DIR", str(REPO_ROOT / "rag_store" / "figures"))
+    figures_store_dir = os.environ.get(
+        "FIGURES_STORE_DIR", str(REPO_ROOT / "rag_store" / "figures")
+    )
     figures_index_path = REPO_ROOT / "data" / "manual" / "figures_index.json"
-    if _settings.figures_enabled and Path(figures_store_dir).exists() and figures_index_path.exists():
+    if (
+        _settings.figures_enabled
+        and Path(figures_store_dir).exists()
+        and figures_index_path.exists()
+    ):
         try:
             from src.rag.figures import load_figures_index, load_figures_store
+
             _artifacts["figures_index"] = load_figures_index(str(figures_index_path))
             _artifacts["figures_store"] = load_figures_store(figures_store_dir)
             logger.info("Figure store loaded (%d figures).", len(_artifacts["figures_index"]))
@@ -204,6 +225,7 @@ async def lifespan(app: FastAPI):
         else:
             try:
                 from src.agent.graph import build_agent
+
                 _artifacts["agent"] = build_agent(_artifacts)
                 logger.info("LangGraph ReAct agent built (/agent/ask enabled).")
             except Exception as exc:
@@ -310,19 +332,23 @@ def _maybe_queue_uncertain(
     if not result.get("low_confidence"):
         return
     sample_id = str(uuid.uuid4())
-    _append_jsonl(_UNCERTAIN_PATH, {
-        "id": sample_id,
-        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "request_id": request_id or "",
-        "raw_features": raw_row.tolist(),
-        "predicted_fault": result["fault_type"],
-        "confidence": result["confidence"],
-        "severity": result["severity"],
-        "corrected_label": None,
-    })
+    _append_jsonl(
+        _UNCERTAIN_PATH,
+        {
+            "id": sample_id,
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "request_id": request_id or "",
+            "raw_features": raw_row.tolist(),
+            "predicted_fault": result["fault_type"],
+            "confidence": result["confidence"],
+            "severity": result["severity"],
+            "corrected_label": None,
+        },
+    )
 
 
 # ── Auth endpoints ────────────────────────────────────────────────────────────
+
 
 @app.post("/auth/login", response_model=Token, tags=["auth"])
 @_limiter.limit("10/minute")
@@ -394,6 +420,7 @@ def logout(claims: dict = Depends(get_current_claims)) -> dict:
 
 # ── Health probes (unauthenticated — Docker healthcheck must not need a token) ──
 
+
 @app.get("/health")
 def health_check() -> dict:
     """Liveness probe — process is up."""
@@ -415,6 +442,7 @@ def readiness_check() -> dict:
 
 
 # ── ML endpoints (authenticated) ─────────────────────────────────────────────
+
 
 @app.post("/predict", response_model=FaultPrediction, tags=["diagnosis"])
 @_limiter.limit("30/minute")
@@ -514,7 +542,9 @@ def predict_batch_endpoint(
     )
 
 
-def _match_response_figures(query: str, section_titles: list[str], skip: bool = False) -> list[dict]:
+def _match_response_figures(
+    query: str, section_titles: list[str], skip: bool = False
+) -> list[dict]:
     """Attach confident manual diagrams to a response.
 
     No-op (returns []) when the figure store was not built/loaded, so the feature
@@ -526,6 +556,7 @@ def _match_response_figures(query: str, section_titles: list[str], skip: bool = 
     if not index:
         return []
     from src.rag.figures import match_figures
+
     return match_figures(query, section_titles, index, store=_artifacts.get("figures_store"))
 
 
@@ -546,13 +577,20 @@ def diagnose_endpoint(
     except EnvironmentError as exc:
         # Detail is logged server-side; the client gets a generic message (audit M-1).
         logger.error("Diagnosis LLM configuration error rid=%s: %s", _rid, exc)
-        raise HTTPException(status_code=503, detail="LLM service is not configured. Contact an administrator.")
+        raise HTTPException(
+            status_code=503, detail="LLM service is not configured. Contact an administrator."
+        )
     except RuntimeError as exc:
         logger.error("Diagnosis LLM service error rid=%s: %s", _rid, exc)
-        raise HTTPException(status_code=502, detail="The diagnosis service is temporarily unavailable. Please retry.")
+        raise HTTPException(
+            status_code=502,
+            detail="The diagnosis service is temporarily unavailable. Please retry.",
+        )
     except ValueError as exc:
         logger.error("Diagnosis error rid=%s: %s", _rid, exc)
-        raise HTTPException(status_code=500, detail="Could not complete the diagnosis for the supplied input.")
+        raise HTTPException(
+            status_code=500, detail="Could not complete the diagnosis for the supplied input."
+        )
     vi = _artifacts.get("version_info", {})
     result["model_version"] = f"{vi.get('model_name', '?')}:{vi.get('clf_hash', '?')}"
     result["low_confidence"] = result["confidence"] < _CONFIDENCE_THRESHOLD
@@ -591,6 +629,7 @@ def diagnose_endpoint(
 
 # ── Open field Q&A endpoint ───────────────────────────────────────────────────
 
+
 @app.post("/ask", response_model=AskResponse, tags=["assistant"])
 @_limiter.limit("20/minute")
 def ask_endpoint(
@@ -625,10 +664,12 @@ def _answer_question(
     t0 = time.perf_counter()
     store = _artifacts.get("store")
     if store is None:
-        raise HTTPException(status_code=503, detail="RAG store not available — cannot answer questions")
+        raise HTTPException(
+            status_code=503, detail="RAG store not available — cannot answer questions"
+        )
 
-    from src.rag.retrieve import retrieve
     from src.rag.generate import generate_answer
+    from src.rag.retrieve import retrieve
 
     chunks = retrieve(question, store, k=5)
     _rid = getattr(request.state, "request_id", None)
@@ -636,10 +677,14 @@ def _answer_question(
         result = generate_answer(question, chunks)
     except EnvironmentError as exc:
         logger.error("%s LLM configuration error rid=%s: %s", endpoint, _rid, exc)
-        raise HTTPException(status_code=503, detail="LLM service is not configured. Contact an administrator.")
+        raise HTTPException(
+            status_code=503, detail="LLM service is not configured. Contact an administrator."
+        )
     except RuntimeError as exc:
         logger.error("%s LLM service error rid=%s: %s", endpoint, _rid, exc)
-        raise HTTPException(status_code=502, detail="The assistant is temporarily unavailable. Please retry.")
+        raise HTTPException(
+            status_code=502, detail="The assistant is temporarily unavailable. Please retry."
+        )
 
     _append_audit(
         {
@@ -673,10 +718,14 @@ def agent_ask_endpoint(
     the model drives its own control flow. Gated behind AGENT_ENABLED.
     """
     if not _settings.agent_enabled:
-        raise HTTPException(status_code=404, detail="Agent endpoint is disabled (set AGENT_ENABLED=true).")
+        raise HTTPException(
+            status_code=404, detail="Agent endpoint is disabled (set AGENT_ENABLED=true)."
+        )
     agent = _artifacts.get("agent")
     if agent is None:
-        raise HTTPException(status_code=503, detail="Agent not available — RAG store or LLM not configured.")
+        raise HTTPException(
+            status_code=503, detail="Agent not available — RAG store or LLM not configured."
+        )
 
     from src.agent.graph import run_agent
 
@@ -686,10 +735,14 @@ def agent_ask_endpoint(
         result = run_agent(agent, body.question)
     except EnvironmentError as exc:
         logger.error("/agent/ask LLM configuration error rid=%s: %s", _rid, exc)
-        raise HTTPException(status_code=503, detail="LLM service is not configured. Contact an administrator.")
+        raise HTTPException(
+            status_code=503, detail="LLM service is not configured. Contact an administrator."
+        )
     except Exception as exc:  # noqa: BLE001 — any agent/LLM failure is a transient 502
         logger.error("/agent/ask agent error rid=%s: %s", _rid, exc)
-        raise HTTPException(status_code=502, detail="The assistant is temporarily unavailable. Please retry.")
+        raise HTTPException(
+            status_code=502, detail="The assistant is temporarily unavailable. Please retry."
+        )
 
     _append_audit(
         {
@@ -709,6 +762,7 @@ def agent_ask_endpoint(
 
 
 # ── Voice I/O endpoints (speech-to-text + text-to-speech) ─────────────────────
+
 
 async def _read_upload(audio: UploadFile) -> bytes:
     """Read an uploaded audio file, mapping audio.py's errors to HTTP codes."""
@@ -737,10 +791,14 @@ async def voice_transcribe(
         raise HTTPException(status_code=422, detail=str(exc))
     except EnvironmentError as exc:
         logger.error("/voice/transcribe not configured: %s", exc)
-        raise HTTPException(status_code=503, detail="Voice features are not enabled. Contact an administrator.")
+        raise HTTPException(
+            status_code=503, detail="Voice features are not enabled. Contact an administrator."
+        )
     except RuntimeError as exc:
         logger.error("/voice/transcribe failed: %s", exc)
-        raise HTTPException(status_code=502, detail="Transcription is temporarily unavailable. Please retry.")
+        raise HTTPException(
+            status_code=502, detail="Transcription is temporarily unavailable. Please retry."
+        )
     return TranscriptionResponse(text=text)
 
 
@@ -760,10 +818,14 @@ def speak_endpoint(
         raise HTTPException(status_code=422, detail=str(exc))
     except EnvironmentError as exc:
         logger.error("/speak not configured: %s", exc)
-        raise HTTPException(status_code=503, detail="Voice features are not enabled. Contact an administrator.")
+        raise HTTPException(
+            status_code=503, detail="Voice features are not enabled. Contact an administrator."
+        )
     except RuntimeError as exc:
         logger.error("/speak failed: %s", exc)
-        raise HTTPException(status_code=502, detail="Speech synthesis is temporarily unavailable. Please retry.")
+        raise HTTPException(
+            status_code=502, detail="Speech synthesis is temporarily unavailable. Please retry."
+        )
     return Response(content=audio_bytes, media_type="audio/mpeg")
 
 
@@ -794,10 +856,14 @@ async def voice_ask(
         raise HTTPException(status_code=422, detail=str(exc))
     except EnvironmentError as exc:
         logger.error("/voice/ask not configured: %s", exc)
-        raise HTTPException(status_code=503, detail="Voice features are not enabled. Contact an administrator.")
+        raise HTTPException(
+            status_code=503, detail="Voice features are not enabled. Contact an administrator."
+        )
     except RuntimeError as exc:
         logger.error("/voice/ask transcription failed: %s", exc)
-        raise HTTPException(status_code=502, detail="Transcription is temporarily unavailable. Please retry.")
+        raise HTTPException(
+            status_code=502, detail="Transcription is temporarily unavailable. Please retry."
+        )
 
     result = _answer_question(question, request, current_user, endpoint="/voice/ask")
 
@@ -813,6 +879,7 @@ async def voice_ask(
 
 
 # ── RAG store management ──────────────────────────────────────────────────────
+
 
 @app.post("/admin/rag/clear", tags=["admin"])
 def clear_rag_store(
@@ -831,6 +898,7 @@ def clear_rag_store(
         raise HTTPException(status_code=404, detail="RAG store not found — nothing to clear.")
     try:
         from src.rag.ingest import clear_chroma_store
+
         removed = clear_chroma_store(store_dir)
     except Exception as exc:
         logger.error("RAG clear failed rid=%s: %s", rid, exc)
@@ -840,6 +908,7 @@ def clear_rag_store(
     _artifacts.pop("store", None)
     _artifacts.pop("fault_map", None)
     from src.integration.supervisor import reset_rag_cache
+
     reset_rag_cache()
 
     _append_audit(
@@ -853,11 +922,14 @@ def clear_rag_store(
         },
         request_id=rid,
     )
-    logger.info("RAG store cleared (%d chunks) by user=%s rid=%s", removed, current_user["username"], rid)
+    logger.info(
+        "RAG store cleared (%d chunks) by user=%s rid=%s", removed, current_user["username"], rid
+    )
     return {"status": "cleared", "chunks_removed": removed, "store_dir": store_dir}
 
 
 # ── Feedback endpoint ─────────────────────────────────────────────────────────
+
 
 @app.post("/diagnose/{request_id}/feedback", tags=["diagnosis"])
 def submit_feedback(
@@ -866,18 +938,22 @@ def submit_feedback(
     current_user: dict = Depends(get_current_user),
 ) -> dict:
     """Submit thumbs-up (1) or thumbs-down (-1) feedback on a diagnosis. Any authenticated user."""
-    _append_jsonl(_FEEDBACK_PATH, {
-        "request_id": request_id,
-        "user_id": current_user["user_id"],
-        "username": current_user["username"],
-        "rating": body.rating,
-        "comment": body.comment,
-        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    })
+    _append_jsonl(
+        _FEEDBACK_PATH,
+        {
+            "request_id": request_id,
+            "user_id": current_user["user_id"],
+            "username": current_user["username"],
+            "rating": body.rating,
+            "comment": body.comment,
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        },
+    )
     return {"status": "recorded", "request_id": request_id, "rating": body.rating}
 
 
 # ── Streaming diagnose endpoint ───────────────────────────────────────────────
+
 
 @app.post("/diagnose/stream", tags=["diagnosis"])
 @_limiter.limit("10/minute")
@@ -908,6 +984,7 @@ def diagnose_stream_endpoint(
     ml_result["low_confidence"] = ml_result["confidence"] < _CONFIDENCE_THRESHOLD
 
     from src.integration.diagnose import determine_urgency
+
     fault_type = ml_result["fault_type"]
     severity = ml_result["severity"]
     urgency = "NONE" if fault_type == "Normal" else determine_urgency(severity, fault_type)
@@ -929,14 +1006,17 @@ def diagnose_stream_endpoint(
             return
 
         from src.rag.retrieve import retrieve_for_fault
+
         chunks = retrieve_for_fault(fault_type, fault_map, store, k=5)
         if not chunks:
             yield f"data: {json.dumps({'token': '[No manual sections retrieved]'})}\n\n"
             yield f"data: {json.dumps({'sources': [], 'done': True})}\n\n"
             return
 
-        from src.rag.generate import build_repair_prompt, _DEFAULT_MODEL
         import anthropic
+
+        from src.rag.generate import _DEFAULT_MODEL, build_repair_prompt
+
         api_key = os.environ.get("ANTHROPIC_API_KEY")
         if not api_key:
             yield f"data: {json.dumps({'token': '[ANTHROPIC_API_KEY not set]'})}\n\n"
@@ -966,6 +1046,7 @@ def diagnose_stream_endpoint(
 
 
 # ── Async task queue endpoints ────────────────────────────────────────────────
+
 
 def _run_diagnosis_job(job_id: str, raw_row: np.ndarray, artifacts: dict) -> None:
     """Background worker: runs full diagnosis and stores result in _job_store."""
@@ -1019,6 +1100,7 @@ def get_diagnosis_job(
 
 # ── Explainability endpoint ───────────────────────────────────────────────────
 
+
 @app.get("/predict/{request_id}/explain", tags=["diagnosis"])
 def explain_prediction(
     request_id: str,
@@ -1028,13 +1110,19 @@ def explain_prediction(
     """Return top-k SHAP feature contributions for a cached prediction. Requires shap package."""
     raw_row = _explain_cache.get(request_id)
     if raw_row is None:
-        raise HTTPException(status_code=404, detail=f"No cached prediction for request_id '{request_id}'. Cache holds the last {_EXPLAIN_CACHE_MAX} predictions.")
+        raise HTTPException(
+            status_code=404,
+            detail=f"No cached prediction for request_id '{request_id}'. Cache holds the last {_EXPLAIN_CACHE_MAX} predictions.",
+        )
     try:
         import shap
     except ImportError:
-        raise HTTPException(status_code=501, detail="shap package not installed. Run: pip install shap")
+        raise HTTPException(
+            status_code=501, detail="shap package not installed. Run: pip install shap"
+        )
 
     from src.data.constants import FEATURE_NAMES
+
     row_2d = raw_row.reshape(1, -1)
     row_transformed = _artifacts["pipeline"].transform(row_2d)
     clf = _artifacts["clf"]
@@ -1043,6 +1131,7 @@ def explain_prediction(
     # shap_values shape: (n_classes, n_samples, n_features) for XGBoost multi-class
     # Use the winning class's SHAP values
     import numpy as _np
+
     pred_class = int(_np.argmax(clf.predict_proba(row_transformed)[0]))
     if isinstance(shap_values, list):
         class_shap = _np.array(shap_values[pred_class])[0]
@@ -1050,7 +1139,9 @@ def explain_prediction(
         class_shap = shap_values[0] if shap_values.ndim == 2 else shap_values[pred_class][0]
 
     n_features = len(class_shap)
-    names = FEATURE_NAMES[:n_features] if FEATURE_NAMES else [f"feature_{i}" for i in range(n_features)]
+    names = (
+        FEATURE_NAMES[:n_features] if FEATURE_NAMES else [f"feature_{i}" for i in range(n_features)]
+    )
     top_indices = _np.argsort(_np.abs(class_shap))[::-1][:top_k]
     contributions = [
         {

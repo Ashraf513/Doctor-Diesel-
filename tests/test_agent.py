@@ -2,6 +2,7 @@
 
 All LLM calls are mocked; nothing here needs a real API key or hits the network.
 """
+
 import os
 from unittest.mock import MagicMock, patch
 
@@ -23,13 +24,16 @@ _MOCK_USER = {"user_id": 1, "username": "testuser", "role": "engineer"}
 
 # ── Tool wrappers ─────────────────────────────────────────────────────────────
 
+
 def test_build_tools_exposes_expected_tools():
     tools = agent_tools.build_tools({})
     assert set(tools) == set(agent_tools.TOOL_SPECS)
 
 
 def test_search_manual_wraps_retrieve():
-    fake_chunks = [{"section_title": "Low Power", "text": "x" * 600, "score": 0.9, "source": "Perkins"}]
+    fake_chunks = [
+        {"section_title": "Low Power", "text": "x" * 600, "score": 0.9, "source": "Perkins"}
+    ]
     arts = {"store": MagicMock()}
     tools = agent_tools.build_tools(arts)
     with patch("src.rag.retrieve.retrieve", return_value=fake_chunks) as m:
@@ -52,13 +56,20 @@ def test_tool_missing_artifacts_raises():
 
 # ── Trace parsing ─────────────────────────────────────────────────────────────
 
+
 def test_run_agent_parses_answer_sources_and_tools():
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
     messages = [
         HumanMessage(content="why won't it start?"),
-        AIMessage(content="", tool_calls=[{"name": "search_manual", "args": {"query": "start"}, "id": "1"}]),
-        ToolMessage(content='[{"section_title": "Engine Cranks but Will Not Start", "excerpt": "...", "score": 0.9}]', tool_call_id="1"),
+        AIMessage(
+            content="",
+            tool_calls=[{"name": "search_manual", "args": {"query": "start"}, "id": "1"}],
+        ),
+        ToolMessage(
+            content='[{"section_title": "Engine Cranks but Will Not Start", "excerpt": "...", "score": 0.9}]',
+            tool_call_id="1",
+        ),
         AIMessage(content="Check the fuel supply [Engine Cranks but Will Not Start]."),
     ]
     fake_agent = MagicMock()
@@ -72,10 +83,16 @@ def test_run_agent_parses_answer_sources_and_tools():
 
 # ── Endpoint ──────────────────────────────────────────────────────────────────
 
+
 @pytest.fixture()
 def client():
-    mock_artifacts = (MagicMock(), MagicMock(), MagicMock(), MagicMock(),
-                      {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"})
+    mock_artifacts = (
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        {"model_name": "test", "clf_hash": "abc123ef", "reg_hash": "def456ab"},
+    )
     api_main.app.dependency_overrides[get_current_user] = lambda: _MOCK_USER
     with patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts):
         with TestClient(api_main.app) as c:
@@ -92,7 +109,11 @@ def test_agent_ask_disabled_returns_404(client, monkeypatch):
 def test_agent_ask_enabled_returns_answer(client, monkeypatch):
     monkeypatch.setattr(api_main._settings, "agent_enabled", True)
     api_main._artifacts["agent"] = MagicMock()
-    fake = {"answer": "Check compression.", "sources": ["Engine Misfires"], "tools_used": ["search_manual"]}
+    fake = {
+        "answer": "Check compression.",
+        "sources": ["Engine Misfires"],
+        "tools_used": ["search_manual"],
+    }
     try:
         with patch("src.agent.graph.run_agent", return_value=fake):
             r = client.post("/agent/ask", json={"question": "rough running"})

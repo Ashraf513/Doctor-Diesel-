@@ -6,6 +6,7 @@ Schema:
 
 Roles: operator | engineer | manager
 """
+
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -13,9 +14,7 @@ from pathlib import Path
 
 from src.data.constants import REPO_ROOT
 
-_DB_PATH = Path(
-    __import__("os").environ.get("USERS_DB_PATH", str(REPO_ROOT / "data" / "users.db"))
-)
+_DB_PATH = Path(__import__("os").environ.get("USERS_DB_PATH", str(REPO_ROOT / "data" / "users.db")))
 
 VALID_ROLES = {"operator", "engineer", "manager"}
 
@@ -76,9 +75,7 @@ def get_user_by_username(username: str, db_path: Path | None = None) -> dict | N
 def get_user_by_id(user_id: int, db_path: Path | None = None) -> dict | None:
     """Return the user row as a dict, or None if not found."""
     with _conn(db_path) as conn:
-        row = conn.execute(
-            "SELECT * FROM users WHERE id = ?", (user_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     return dict(row) if row else None
 
 
@@ -116,13 +113,12 @@ def create_user(
 def deactivate_user(user_id: int, db_path: Path | None = None) -> bool:
     """Soft-delete a user (sets is_active=0). Returns True if a row was updated."""
     with _conn(db_path) as conn:
-        cursor = conn.execute(
-            "UPDATE users SET is_active = 0 WHERE id = ?", (user_id,)
-        )
+        cursor = conn.execute("UPDATE users SET is_active = 0 WHERE id = ?", (user_id,))
     return cursor.rowcount > 0
 
 
 # ── JWT revocation (blacklist) ─────────────────────────────────────────────────
+
 
 def revoke_jti(jti: str, expires_at: int | None = None, db_path: Path | None = None) -> None:
     """Add a token's jti to the blacklist. Idempotent (INSERT OR IGNORE)."""
@@ -142,9 +138,7 @@ def is_jti_revoked(jti: str | None, db_path: Path | None = None) -> bool:
         return False
     try:
         with _conn(db_path) as conn:
-            row = conn.execute(
-                "SELECT 1 FROM revoked_tokens WHERE jti = ?", (jti,)
-            ).fetchone()
+            row = conn.execute("SELECT 1 FROM revoked_tokens WHERE jti = ?", (jti,)).fetchone()
         return row is not None
     except sqlite3.OperationalError:
         return False

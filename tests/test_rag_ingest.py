@@ -1,5 +1,4 @@
 """Unit tests for RAG ingestion — no PDF or Chroma required."""
-import pytest
 
 from src.rag.ingest import (
     _SMCS_CODE_RE,
@@ -15,8 +14,8 @@ def test_smcs_code_regex_matches_valid():
 
 def test_smcs_code_regex_rejects_invalid():
     assert not _SMCS_CODE_RE.match("Troubleshooting Section")
-    assert not _SMCS_CODE_RE.match("i123")           # too short
-    assert not _SMCS_CODE_RE.match("59")             # bare page number
+    assert not _SMCS_CODE_RE.match("i123")  # too short
+    assert not _SMCS_CODE_RE.match("59")  # bare page number
     assert not _SMCS_CODE_RE.match("Low Power")
 
 

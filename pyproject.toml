@@ -63,6 +63,19 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W"]
+# black owns line length — it wraps code to 100 but intentionally leaves long
+# strings/URLs/comments, so E501 after formatting is noise, not a real finding.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# X, y, X_train, etc. are standard ML / statistics naming, not violations.
+"src/ml/*" = ["N803", "N806"]
+"src/data/*" = ["N803", "N806"]
+"eval/*" = ["N803", "N806"]
+"tests/test_data.py" = ["N803", "N806"]
+# Tests intentionally set env vars (JWT secret, DB paths) before importing the
+# app, so module-level imports legitimately follow code.
+"tests/*" = ["E402"]
 
 [tool.black]
 line-length = 100

@@ -28,8 +28,8 @@ FAULT_LABEL_MAP: dict[str, str] = {
 # The first 84 match the raw CSV column order; the pipeline drops the 24 zero-variance
 # F_k columns, leaving 60 informative features at inference time.
 FEATURE_NAMES: list[str] = (
-    [f"Mp_{i}" for i in range(1, 7)]          # 6 pressure mean/std stats
-    + [f"F_k{i}" for i in range(1, 25)]       # 24 constant harmonic amplitudes (dropped by pipeline)
-    + [f"A_k{i}" for i in range(1, 25)]       # 24 harmonic amplitudes
-    + [f"P_k{i}" for i in range(1, 25)]       # 24 harmonic phases
+    [f"Mp_{i}" for i in range(1, 7)]  # 6 pressure mean/std stats
+    + [f"F_k{i}" for i in range(1, 25)]  # 24 constant harmonic amplitudes (dropped by pipeline)
+    + [f"A_k{i}" for i in range(1, 25)]  # 24 harmonic amplitudes
+    + [f"P_k{i}" for i in range(1, 25)]  # 24 harmonic phases
 )

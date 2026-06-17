@@ -1,11 +1,19 @@
 """Tests for the central pydantic-settings configuration."""
+
 from src.api.config import Settings, get_settings
 
 
 def test_defaults(monkeypatch):
-    for var in ["CONFIDENCE_THRESHOLD", "RATE_LIMIT_ENABLED", "REFRESH_EXPIRE_DAYS",
-                "EMAIL_ALERTS_ENABLED", "RERANK_ENABLED", "REDACTION_ENABLED",
-                "GUARDRAILS_STRICT", "JWT_EXPIRE_HOURS"]:
+    for var in [
+        "CONFIDENCE_THRESHOLD",
+        "RATE_LIMIT_ENABLED",
+        "REFRESH_EXPIRE_DAYS",
+        "EMAIL_ALERTS_ENABLED",
+        "RERANK_ENABLED",
+        "REDACTION_ENABLED",
+        "GUARDRAILS_STRICT",
+        "JWT_EXPIRE_HOURS",
+    ]:
         monkeypatch.delenv(var, raising=False)
     s = Settings()
     assert s.confidence_threshold == 0.7
