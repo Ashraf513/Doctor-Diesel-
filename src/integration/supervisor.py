@@ -6,6 +6,7 @@ Plain-pipeline fallback kept alive in diagnose.py.
 LangSmith tracing activates automatically when LANGSMITH_API_KEY and
 LANGCHAIN_TRACING_V2=true are set in the environment (.env loaded at startup).
 """
+
 import os
 import threading
 from pathlib import Path
@@ -18,6 +19,7 @@ from src.data.constants import REPO_ROOT
 # LangSmith tracing — no-op if env vars are absent
 try:
     from dotenv import load_dotenv
+
     load_dotenv(override=False)  # real env wins over .env (audit M-4)
 except ImportError:
     pass
@@ -43,6 +45,7 @@ def _get_ml_artifacts() -> dict:
     with _ml_lock:
         if _ml_cache is None:
             from src.ml.predict import load_inference_artifacts
+
             pipeline, clf, reg, encoder, _ = load_inference_artifacts()
             _ml_cache = {"pipeline": pipeline, "clf": clf, "reg": reg, "encoder": encoder}
     return _ml_cache
@@ -65,6 +68,7 @@ def _get_rag_artifacts(store_dir: str, map_path: str) -> dict:
         if _rag_cache is None:
             from src.rag.ingest import load_chroma_store
             from src.rag.retrieve import load_fault_section_map
+
             _rag_cache = {
                 "store": load_chroma_store(store_dir),
                 "fault_map": load_fault_section_map(map_path),

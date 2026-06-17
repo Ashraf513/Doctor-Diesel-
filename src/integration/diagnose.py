@@ -6,6 +6,7 @@ LangGraph supervisor is the alternate path in supervisor.py.
 Smoke test:
     python -m src.integration.diagnose --row 0
 """
+
 import os
 import threading
 from pathlib import Path
@@ -37,6 +38,7 @@ def _get_rag_artifacts(store_dir: str, map_path: str):
         if _rag_store is None or _rag_fault_map is None:
             from src.rag.ingest import load_chroma_store
             from src.rag.retrieve import load_fault_section_map
+
             _rag_store = load_chroma_store(store_dir)
             _rag_fault_map = load_fault_section_map(map_path)
     return _rag_store, _rag_fault_map
@@ -151,8 +153,9 @@ if __name__ == "__main__":
     import json
 
     parser = argparse.ArgumentParser(description="End-to-end diagnosis smoke test")
-    parser.add_argument("--row", type=int, default=0,
-                        help="Row index from data/processed/splits_60dB.npz test set")
+    parser.add_argument(
+        "--row", type=int, default=0, help="Row index from data/processed/splits_60dB.npz test set"
+    )
     args = parser.parse_args()
 
     npz_path = REPO_ROOT / "data" / "processed" / "splits_60dB.npz"

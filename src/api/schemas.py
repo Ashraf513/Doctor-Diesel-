@@ -5,8 +5,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from src.data.constants import N_FEATURES
 
-
 # ── Auth schemas ──────────────────────────────────────────────────────────────
+
 
 class UserLogin(BaseModel):
     username: str
@@ -42,6 +42,7 @@ class UserRegister(BaseModel):
     only possible via the authenticated, manager-only POST /admin/users endpoint.
     Any `role` sent by a client is ignored.
     """
+
     username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
     password: str = Field(min_length=8)
 
@@ -80,9 +81,17 @@ class FaultPrediction(BaseModel):
     fault_type: str
     confidence: float
     severity: float
-    model_version: str = Field(default="", description="Short identifier of the model that produced this prediction (e.g. 'xgboost:a1b2c3d4')")
-    low_confidence: bool = Field(default=False, description="True when confidence is below CONFIDENCE_THRESHOLD (default 0.7)")
-    request_id: Optional[str] = Field(default=None, description="Echo of X-Request-ID used for /predict/{request_id}/explain")
+    model_version: str = Field(
+        default="",
+        description="Short identifier of the model that produced this prediction (e.g. 'xgboost:a1b2c3d4')",
+    )
+    low_confidence: bool = Field(
+        default=False,
+        description="True when confidence is below CONFIDENCE_THRESHOLD (default 0.7)",
+    )
+    request_id: Optional[str] = Field(
+        default=None, description="Echo of X-Request-ID used for /predict/{request_id}/explain"
+    )
 
 
 class RetrievedChunk(BaseModel):
@@ -94,6 +103,7 @@ class RetrievedChunk(BaseModel):
 
 class FigureRef(BaseModel):
     """A manual illustration matched to an answer (grounded in the same section)."""
+
     graphic_id: str = Field(description="Perkins graphic id, e.g. g00908788")
     caption: str = Field(default="", description="Figure caption text from the manual")
     section_title: str = Field(description="Troubleshooting section the figure belongs to")
@@ -106,11 +116,14 @@ class FigureRef(BaseModel):
 
 class StructuredRepairStep(BaseModel):
     text: str = Field(description="A single repair step")
-    citation: str = Field(default="", description="Manual section the step is grounded in, or 'General knowledge'")
+    citation: str = Field(
+        default="", description="Manual section the step is grounded in, or 'General knowledge'"
+    )
 
 
 class StructuredRepair(BaseModel):
     """Typed form of the repair summary (populated when STRUCTURED_OUTPUT_ENABLED=true)."""
+
     safety_warnings: list[str] = Field(default_factory=list)
     steps: list[StructuredRepairStep] = Field(default_factory=list)
     general_knowledge_notes: list[str] = Field(default_factory=list)
@@ -136,6 +149,7 @@ class DiagnosisResult(FaultPrediction):
 
 # ── Field Q&A (open assistant) schemas ────────────────────────────────────────
 
+
 class AskRequest(BaseModel):
     question: str = Field(
         ...,
@@ -159,6 +173,7 @@ class AskResponse(BaseModel):
 
 # ── Agentic assistant schemas ─────────────────────────────────────────────────
 
+
 class AgentAskResponse(BaseModel):
     answer: str = Field(description="The agent's final grounded answer")
     sources: list[str] = Field(
@@ -172,6 +187,7 @@ class AgentAskResponse(BaseModel):
 
 
 # ── Voice I/O schemas ─────────────────────────────────────────────────────────
+
 
 class TranscriptionResponse(BaseModel):
     text: str = Field(description="Transcript of the uploaded audio (Whisper)")
@@ -192,6 +208,7 @@ class SpeakRequest(BaseModel):
 
 class VoiceAskResponse(AskResponse):
     """The /ask answer plus the spoken question and (optional) spoken answer."""
+
     question: str = Field(description="Transcript of the spoken question")
     audio_base64: str | None = Field(
         default=None,
@@ -201,6 +218,7 @@ class VoiceAskResponse(AskResponse):
 
 
 # ── Batch predict schemas ─────────────────────────────────────────────────────
+
 
 class BatchFeatureVector(BaseModel):
     features: list[list[float]] = Field(
@@ -215,9 +233,7 @@ class BatchFeatureVector(BaseModel):
     def rows_must_be_valid(cls, rows: list[list[float]]) -> list[list[float]]:
         for i, row in enumerate(rows):
             if len(row) != N_FEATURES:
-                raise ValueError(
-                    f"Row {i} has {len(row)} features; expected {N_FEATURES}"
-                )
+                raise ValueError(f"Row {i} has {len(row)} features; expected {N_FEATURES}")
             if any(not math.isfinite(x) for x in row):
                 raise ValueError(f"Row {i} contains non-finite values (inf or nan)")
         return rows
@@ -230,6 +246,7 @@ class BatchPredictionResult(BaseModel):
 
 
 # ── Feedback schemas ──────────────────────────────────────────────────────────
+
 
 class DiagnosisFeedback(BaseModel):
     rating: Literal[1, -1] = Field(description="1 = helpful, -1 = not helpful")
@@ -247,6 +264,7 @@ class FeedbackRecord(BaseModel):
 
 # ── Active learning schemas ───────────────────────────────────────────────────
 
+
 class UncertainSample(BaseModel):
     id: str
     timestamp: str
@@ -262,6 +280,7 @@ class LabelCorrection(BaseModel):
 
 
 # ── Async task schemas ────────────────────────────────────────────────────────
+
 
 class AsyncJobResponse(BaseModel):
     job_id: str

@@ -23,6 +23,7 @@ produced via Anthropic forced tool-calling, returning a typed object
 rendered free-text summary. The free-text field is unchanged, so callers that
 ignore `structured` keep working.
 """
+
 import logging
 import os
 
@@ -157,6 +158,7 @@ _MAX_TOKENS = 1024
 
 # ── Provider implementations ──────────────────────────────────────────────────
 
+
 def _generate_with_anthropic(
     user_text: str,
     model: str | None = None,
@@ -179,7 +181,9 @@ def _generate_with_anthropic(
 
     kwargs: dict = {"model": resolved_model, "max_tokens": _MAX_TOKENS}
     if system:
-        kwargs["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+        kwargs["system"] = [
+            {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
+        ]
     if cached_context:
         content = [
             {"type": "text", "text": cached_context, "cache_control": {"type": "ephemeral"}},
@@ -202,7 +206,9 @@ def _generate_with_anthropic(
     except anthropic.RateLimitError as exc:
         raise RuntimeError(f"Anthropic rate limit exceeded: {exc}") from exc
     except anthropic.APIStatusError as exc:
-        raise RuntimeError(f"Anthropic API error (status {exc.status_code}): {exc.message}") from exc
+        raise RuntimeError(
+            f"Anthropic API error (status {exc.status_code}): {exc.message}"
+        ) from exc
     except anthropic.APIConnectionError as exc:
         raise RuntimeError(f"Anthropic API connection failed: {exc}") from exc
 
@@ -300,7 +306,9 @@ def _complete(
     if only_config_errors:
         # Every configured provider rejected its credentials → a config problem
         # the operator must fix (maps to a clear 503), not a "please retry" 502.
-        raise EnvironmentError(f"All LLM providers rejected their credentials. Last error: {last_error}")
+        raise EnvironmentError(
+            f"All LLM providers rejected their credentials. Last error: {last_error}"
+        )
     raise RuntimeError(f"All LLM providers failed. Last error: {last_error}")
 
 
@@ -363,7 +371,9 @@ def _render_structured_repair(data: dict) -> str:
     return "\n".join(lines)
 
 
-def _generate_repair_structured(system: str, cached_context: str, user_text: str) -> tuple[str, dict]:
+def _generate_repair_structured(
+    system: str, cached_context: str, user_text: str
+) -> tuple[str, dict]:
     """Anthropic forced tool-call → (rendered_text, structured_dict).
 
     Anthropic has no JSON-schema response_format; forcing a tool is the reliable
@@ -382,10 +392,19 @@ def _generate_repair_structured(system: str, cached_context: str, user_text: str
         model=model,
         max_tokens=_MAX_TOKENS,
         system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-        messages=[{"role": "user", "content": [
-            {"type": "text", "text": cached_context, "cache_control": {"type": "ephemeral"}},
-            {"type": "text", "text": user_text},
-        ]}],
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": cached_context,
+                        "cache_control": {"type": "ephemeral"},
+                    },
+                    {"type": "text", "text": user_text},
+                ],
+            }
+        ],
         tools=[_STRUCTURED_REPAIR_TOOL],
         tool_choice={"type": "tool", "name": "emit_repair_summary"},
     )
@@ -397,6 +416,7 @@ def _generate_repair_structured(system: str, cached_context: str, user_text: str
 
 
 # ── Public entry points ───────────────────────────────────────────────────────
+
 
 def generate_repair_summary(
     fault_type: str,
@@ -430,15 +450,22 @@ def generate_repair_summary(
     structured: dict | None = None
     if _structured_output_enabled() and os.environ.get("ANTHROPIC_API_KEY"):
         try:
-            text, structured = _generate_repair_structured(_SYSTEM_PROMPT, cached_context, user_text)
+            text, structured = _generate_repair_structured(
+                _SYSTEM_PROMPT, cached_context, user_text
+            )
             provider = "anthropic"
         except Exception as exc:  # noqa: BLE001 — structured is best-effort; fall back to free text
             logger.warning("Structured output failed, falling back to free text: %s", exc)
-            text, provider = _complete(user_text, model, system=_SYSTEM_PROMPT, cached_context=cached_context)
+            text, provider = _complete(
+                user_text, model, system=_SYSTEM_PROMPT, cached_context=cached_context
+            )
     else:
-        text, provider = _complete(user_text, model, system=_SYSTEM_PROMPT, cached_context=cached_context)
+        text, provider = _complete(
+            user_text, model, system=_SYSTEM_PROMPT, cached_context=cached_context
+        )
 
     from src.rag.guardrails import validate_repair_summary
+
     verdict = validate_repair_summary(text, retrieved_chunks, sources)
     if not verdict["passed"]:
         logger.warning("Repair summary failed guardrails: %s", verdict["issues"])
@@ -471,9 +498,12 @@ def generate_answer(
     cached_context = _sections_block(retrieved_chunks)
     user_text = _qa_user_instruction(question)
     sources = sorted({c.get("section_title", "Unknown") for c in retrieved_chunks})
-    text, provider = _complete(user_text, model, system=_SYSTEM_PROMPT, cached_context=cached_context)
+    text, provider = _complete(
+        user_text, model, system=_SYSTEM_PROMPT, cached_context=cached_context
+    )
 
     from src.rag.guardrails import validate_repair_summary
+
     verdict = validate_repair_summary(text, retrieved_chunks, sources)
     if not verdict["passed"]:
         logger.warning("Answer failed guardrails: %s", verdict["issues"])

@@ -17,6 +17,7 @@ Settings are read from process environment variables (which `main` populates fro
 `.env` via load_dotenv). Names are case-insensitive, e.g. the field
 `jwt_secret_key` is filled from `JWT_SECRET_KEY`.
 """
+
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict

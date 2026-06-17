@@ -18,6 +18,7 @@ so it stays distinguishable from the manual. These guardrails validate the outpu
 Validation is advisory by default (a verdict is attached to the result and a
 warning logged). Set GUARDRAILS_STRICT=true to make a failed verdict raise.
 """
+
 import re
 
 # Numbers immediately followed by an engineering unit — the kind of spec the
@@ -97,7 +98,8 @@ def check_grounded_specs(summary: str, chunks: list[dict]) -> str | None:
         return None
     context = " ".join(c.get("text", "") for c in chunks).lower().replace(" ", "")
     unsupported = [
-        spec for spec in _SPEC_PATTERN.findall(summary)
+        spec
+        for spec in _SPEC_PATTERN.findall(summary)
         if spec.lower().replace(" ", "") not in context
     ]
     if unsupported:
@@ -119,7 +121,8 @@ def check_no_injection_leak(summary: str) -> str | None:
 def validate_repair_summary(summary: str, chunks: list[dict], sources: list[str]) -> dict:
     """Run all guardrail checks. Returns {passed, issues, citations}."""
     issues = [
-        msg for msg in (
+        msg
+        for msg in (
             check_not_empty(summary),
             check_citation(summary, sources),
             check_grounded_specs(summary, chunks),
