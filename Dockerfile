@@ -13,10 +13,12 @@ ENV PATH="/venv/bin:$PATH"
 
 # Install heavy stable packages in their own layer — stays cached even when requirements.txt changes.
 # torch CPU wheel ~180 MB (vs 2+ GB GPU), xgboost ~130 MB. Both rarely change versions.
+# Pinned to the tested versions (== in requirements.txt is satisfied by the CPU
+# build, PEP 440: ==2.12.0 matches 2.12.0+cpu) so the image is reproducible.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip \
-    && pip install torch --index-url https://download.pytorch.org/whl/cpu \
-    && pip install xgboost>=2.1.0
+    && pip install torch==2.12.0 --index-url https://download.pytorch.org/whl/cpu \
+    && pip install xgboost==3.2.0
 
 COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \

@@ -1,0 +1,57 @@
+# ── Docker build-context exclusions ───────────────────────────────────────────
+# Keep the build context small and prevent secrets/large binaries from ever
+# entering an image layer. The Dockerfile copies only src/ and eval/ today, but
+# this also protects against an accidental `COPY . .` shipping .env or the 68 MB
+# data/ tree.
+
+# Secrets — must never be baked into an image
+.env
+.env.*
+!.env.example
+
+# Version control & CI
+.git
+.gitignore
+.github
+
+# Local virtualenvs / Python caches
+.venv
+venv
+env
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.pytest_cache
+.ruff_cache
+
+# Editor / IDE / Claude tooling
+.vscode
+.claude
+
+# Large artifacts mounted at runtime via docker-compose, not copied into the image.
+# data/fault_section_map.json is deliberately NOT excluded — the Dockerfile copies
+# it into the image (it is tiny and needed for RAG fault→section lookup).
+data/csv/
+data/raw/
+data/processed/
+data/manual/
+data/*.jsonl
+data/users.db
+rag_store/
+src/ml/models/
+notebooks/
+reports/
+
+# Project documents & reports (not needed at runtime)
+*.docx
+*.xlsx
+*.md
+!README.md
+
+# Test suite (image runs the service, not the tests)
+tests/
+
+# OS cruft
+.DS_Store
+Thumbs.db
