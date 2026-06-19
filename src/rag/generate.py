@@ -26,6 +26,9 @@ ignore `structured` keep working.
 
 import logging
 import os
+from collections.abc import Iterator
+
+from src.llm.clients import anthropic_client, openai_client
 
 logger = logging.getLogger("diesel_pdm.rag.generate")
 
@@ -97,11 +100,43 @@ _SYSTEM_PROMPT = (
 )
 
 
-def _repair_user_instruction(fault_type: str, severity: float) -> str:
-    """The dynamic per-request tail for a repair summary (varies every call)."""
+# Band-specific tails for the /assistant orchestrator. `focus` lets a caller ask
+# for inspection-and-precautions only (low-severity) or a diagnose-and-fix answer
+# (high-severity) while keeping the same grounding system prompt + guardrails.
+_FOCUS_INSTRUCTIONS = {
+    "inspect": (
+        "The severity is LOW. Do NOT give a full repair/replacement procedure. "
+        "Instead, using ONLY the retrieved manual sections, provide exactly two "
+        "clearly-labelled parts with these markdown headers:\n"
+        "**Inspection Steps** — an ordered list of how to inspect and verify this "
+        "fault.\n"
+        "**Precautions** — the safety precautions to take while inspecting.\n"
+        "Keep it concise and safety-first:"
+    ),
+    "solve": (
+        "The severity is HIGH. Provide two clearly-labelled parts with these "
+        "markdown headers:\n"
+        "**Diagnosis** — briefly diagnose the specific problem behind this fault.\n"
+        "**Solution** — the immediate, actionable steps to resolve it, prioritising "
+        "the retrieved manual sections. Lead with any safety warnings:"
+    ),
+}
+
+
+def _repair_user_instruction(
+    fault_type: str, severity: float, focus: str | None = None
+) -> str:
+    """The dynamic per-request tail for a repair summary (varies every call).
+
+    `focus` ("inspect" | "solve") swaps in a band-specific instruction for the
+    /assistant orchestrator; None preserves the original generic repair summary.
+    """
+    head = f"A fault has been detected: {fault_type} at {severity:.1f}% severity.\n\n"
+    tail = _FOCUS_INSTRUCTIONS.get(focus or "")
+    if tail:
+        return head + tail
     return (
-        f"A fault has been detected: {fault_type} at {severity:.1f}% severity.\n\n"
-        "Provide repair guidance, prioritising the retrieved manual sections.\n\n"
+        head + "Provide repair guidance, prioritising the retrieved manual sections.\n\n"
         "Provide a concise, safety-first repair summary:"
     )
 
@@ -177,7 +212,7 @@ def _generate_with_anthropic(
         raise EnvironmentError("ANTHROPIC_API_KEY not set")
 
     resolved_model = model or os.environ.get("CLAUDE_MODEL", _DEFAULT_MODEL)
-    client = anthropic.Anthropic(api_key=api_key)
+    client = anthropic_client(api_key=api_key)  # shared timeout + retries (C-4)
 
     kwargs: dict = {"model": resolved_model, "max_tokens": _MAX_TOKENS}
     if system:
@@ -212,6 +247,15 @@ def _generate_with_anthropic(
     except anthropic.APIConnectionError as exc:
         raise RuntimeError(f"Anthropic API connection failed: {exc}") from exc
 
+    from src.llm.usage import record_anthropic_usage
+
+    record_anthropic_usage(resolved_model, getattr(response, "usage", None))
+    if getattr(response, "stop_reason", None) == "max_tokens":
+        logger.warning(
+            "Anthropic response hit max_tokens=%d (model=%s); the summary may be "
+            "truncated mid-step. Consider raising _MAX_TOKENS for long procedures.",
+            _MAX_TOKENS, resolved_model,
+        )
     if not response.content:
         raise RuntimeError("Anthropic API returned empty content")
     return response.content[0].text
@@ -234,7 +278,7 @@ def _generate_with_openai(
         raise EnvironmentError("OPENAI_API_KEY not set")
 
     resolved_model = os.environ.get("OPENAI_MODEL", _DEFAULT_OPENAI_MODEL)
-    client = openai.OpenAI(api_key=api_key)
+    client = openai_client(api_key=api_key)  # shared timeout + retries (C-4)
 
     messages: list[dict] = []
     if system:
@@ -254,6 +298,9 @@ def _generate_with_openai(
     except Exception as exc:  # noqa: BLE001 — normalise every openai error to RuntimeError
         raise RuntimeError(f"OpenAI API error: {exc}") from exc
 
+    from src.llm.usage import record_openai_usage
+
+    record_openai_usage(resolved_model, getattr(response, "usage", None))
     if not response.choices or not response.choices[0].message.content:
         raise RuntimeError("OpenAI API returned empty content")
     return response.choices[0].message.content
@@ -380,13 +427,11 @@ def _generate_repair_structured(
     way to get a typed object. Raises on any failure so the caller can fall back
     to the free-text provider chain.
     """
-    import anthropic
-
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
         raise EnvironmentError("ANTHROPIC_API_KEY not set")
     model = os.environ.get("CLAUDE_MODEL", _DEFAULT_MODEL)
-    client = anthropic.Anthropic(api_key=api_key)
+    client = anthropic_client(api_key=api_key)  # shared timeout + retries (C-4)
 
     response = client.messages.create(
         model=model,
@@ -408,6 +453,9 @@ def _generate_repair_structured(
         tools=[_STRUCTURED_REPAIR_TOOL],
         tool_choice={"type": "tool", "name": "emit_repair_summary"},
     )
+    from src.llm.usage import record_anthropic_usage
+
+    record_anthropic_usage(model, getattr(response, "usage", None))
     for block in response.content or []:
         if getattr(block, "type", None) == "tool_use":
             data = dict(block.input)
@@ -423,6 +471,7 @@ def generate_repair_summary(
     severity: float,
     retrieved_chunks: list[dict],
     model: str | None = None,
+    focus: str | None = None,
 ) -> dict:
     """
     Call an LLM with retrieved context → grounded, cited repair summary.
@@ -430,6 +479,12 @@ def generate_repair_summary(
 
     `structured` is a typed object when STRUCTURED_OUTPUT_ENABLED=true and the
     Anthropic structured call succeeds; otherwise None (free-text path unchanged).
+
+    `focus` ("inspect" | "solve") tailors the guidance for the /assistant
+    severity bands (Inspection+Precautions vs Diagnosis+Solution) while reusing
+    the same grounding prompt, citations, and guardrails. None = generic summary.
+    When `focus` is set, structured output is skipped so the band-specific
+    free-text headers are preserved.
 
     Raises:
       - ValueError       if no chunks are provided (would violate the cardinal rule)
@@ -444,11 +499,11 @@ def generate_repair_summary(
         )
 
     cached_context = _sections_block(retrieved_chunks)
-    user_text = _repair_user_instruction(fault_type, severity)
+    user_text = _repair_user_instruction(fault_type, severity, focus)
     sources = sorted({c.get("section_title", "Unknown") for c in retrieved_chunks})
 
     structured: dict | None = None
-    if _structured_output_enabled() and os.environ.get("ANTHROPIC_API_KEY"):
+    if focus is None and _structured_output_enabled() and os.environ.get("ANTHROPIC_API_KEY"):
         try:
             text, structured = _generate_repair_structured(
                 _SYSTEM_PROMPT, cached_context, user_text
@@ -479,6 +534,99 @@ def generate_repair_summary(
         "guardrail": verdict,
         "structured": structured,
     }
+
+
+def stream_repair_summary(
+    fault_type: str,
+    severity: float,
+    retrieved_chunks: list[dict],
+    model: str | None = None,
+) -> Iterator[dict]:
+    """Stream a grounded repair summary as a sequence of events (audit C-2).
+
+    Yields ``{"token": str}`` for each text chunk, then a terminal
+    ``{"sources": [...], "guardrail": {"passed", "issues"}, "done": True}`` event
+    (a "warning" key is added under GUARDRAILS_STRICT when the verdict fails).
+
+    Unlike the previous inline streaming path, this reuses the SAME cached system
+    block + cached sections block as generate_repair_summary (so repeat same-fault
+    streams hit the prompt cache instead of re-paying input tokens), goes through
+    the shared client (timeout + retries, C-4), and falls back to the buffered
+    provider chain — which includes the OpenAI secondary — when Anthropic
+    streaming is unavailable or produced nothing. The fully-assembled text is run
+    through the same guardrails /diagnose uses, so streaming is not a safety gap.
+
+    Raises EnvironmentError if no provider is configured and ValueError if no
+    chunks are supplied; the caller decides how to surface that over SSE.
+    """
+    if not retrieved_chunks:
+        raise ValueError(
+            f"No manual sections retrieved for fault '{fault_type}' — "
+            "cannot stream a grounded repair summary without context."
+        )
+
+    cached_context = _sections_block(retrieved_chunks)
+    user_text = _repair_user_instruction(fault_type, severity)
+    sources = sorted({c.get("section_title", "Unknown") for c in retrieved_chunks})
+
+    pieces: list[str] = []
+    emitted = False
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        try:
+            client = anthropic_client(api_key=os.environ["ANTHROPIC_API_KEY"])
+            resolved_model = model or os.environ.get("CLAUDE_MODEL", _DEFAULT_MODEL)
+            with client.messages.stream(
+                model=resolved_model,
+                max_tokens=_MAX_TOKENS,
+                system=[{"type": "text", "text": _SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+                messages=[{"role": "user", "content": [
+                    {"type": "text", "text": cached_context, "cache_control": {"type": "ephemeral"}},
+                    {"type": "text", "text": user_text},
+                ]}],
+            ) as stream:
+                for token in stream.text_stream:
+                    emitted = True
+                    pieces.append(token)
+                    yield {"token": token}
+                # Best-effort token telemetry from the completed stream (the SDK
+                # exposes the final assembled message + its usage here).
+                _final = getattr(stream, "get_final_message", None)
+                if callable(_final):
+                    from src.llm.usage import record_anthropic_usage
+
+                    try:
+                        record_anthropic_usage(resolved_model, getattr(_final(), "usage", None))
+                    except Exception:  # noqa: BLE001 — telemetry is never fatal
+                        pass
+        except Exception as exc:  # noqa: BLE001 — fall back to the buffered chain below
+            logger.warning("Anthropic streaming failed (%s); using buffered fallback.", exc)
+
+    # Fall back only when streaming produced nothing: covers "no Anthropic key but
+    # OpenAI configured" and "Anthropic failed before the first token". A partial
+    # stream is kept as-is rather than re-emitting duplicated text.
+    if not emitted:
+        text, _provider = _complete(
+            user_text, model, system=_SYSTEM_PROMPT, cached_context=cached_context
+        )
+        pieces.append(text)
+        yield {"token": text}
+
+    from src.rag.guardrails import validate_repair_summary
+
+    verdict = validate_repair_summary("".join(pieces), retrieved_chunks, sources)
+    final: dict = {
+        "sources": sources,
+        "guardrail": {"passed": verdict["passed"], "issues": verdict["issues"]},
+        "done": True,
+    }
+    if not verdict["passed"]:
+        logger.warning("Streamed repair summary failed guardrails: %s", verdict["issues"])
+        if os.environ.get("GUARDRAILS_STRICT", "false").lower() == "true":
+            final["warning"] = (
+                "This response failed automated grounding checks and may contain "
+                "unverified guidance — verify it against the manual before acting."
+            )
+    yield final
 
 
 def generate_answer(

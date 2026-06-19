@@ -83,3 +83,49 @@ def test_predict_fault_input_is_reshaped():
     # pipeline.transform should have been called with a (1, N_FEATURES) array
     call_arg = pipeline.transform.call_args[0][0]
     assert call_arg.shape == (1, N_FEATURES)
+
+
+# ── Batch inference ────────────────────────────────────────────────────────────
+
+
+def test_predict_fault_batch_matches_per_row_and_short_circuits_normal():
+    """Vectorized batch: one transform/predict pass, Normal severity forced to 0.0
+    (regressor output discarded), other rows keep the regressor severity."""
+    from src.ml.predict import predict_fault_batch
+
+    pipeline = MagicMock()
+    pipeline.transform.side_effect = lambda x: x  # identity
+
+    clf = MagicMock()
+    # Row 0 → class 0 (Normal), row 1 → class 2 (Compression), row 2 → class 1 (Fuel).
+    proba = np.array(
+        [
+            [0.90, 0.05, 0.03, 0.02],
+            [0.10, 0.10, 0.70, 0.10],
+            [0.20, 0.60, 0.10, 0.10],
+        ]
+    )
+    clf.predict_proba.return_value = proba
+
+    reg = MagicMock()
+    reg.predict.return_value = np.array([99.0, 22.5, 8.0])  # row-0 value must be discarded
+
+    encoder = MagicMock()
+    encoder.inverse_transform.side_effect = lambda idxs: np.array(idxs)
+
+    rows = np.zeros((3, N_FEATURES), dtype=np.float32)
+    out = predict_fault_batch(rows, pipeline, clf, reg, encoder)
+
+    assert len(out) == 3
+    # One vectorized pass — not three.
+    assert pipeline.transform.call_count == 1
+    assert reg.predict.call_count == 1
+    # Normal row: severity zeroed, regressor's 99.0 discarded.
+    assert out[0]["fault_type"] == "Normal"
+    assert out[0]["severity"] == 0.0
+    assert out[0]["confidence"] == pytest.approx(0.90, abs=1e-4)
+    # Fault rows keep their regressor severity and mapped names.
+    assert out[1]["fault_type"] == FAULT_LABEL_MAP["2"]
+    assert out[1]["severity"] == pytest.approx(22.5, abs=1e-3)
+    assert out[2]["fault_type"] == FAULT_LABEL_MAP["1"]
+    assert out[2]["severity"] == pytest.approx(8.0, abs=1e-3)

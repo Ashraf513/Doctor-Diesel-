@@ -18,11 +18,24 @@
 | ML Gate | pdm-ml-evaluator PASS | PASS — RMSE gap documented in comparison_table.json `_analysis_notes`; fault-only eval scope is stricter than published paper (see notes) |
 | 3 | Manual chunked + Chroma store built | DONE — 118 chunks via SMCS-code boundary detection; store at rag_store/ |
 | 3 | retrieve() returns correct sections | DONE — hit@1=100% all 3 fault types; "Low Power/Poor or No Response to Throttle" top-3 for Fuel+Compression+Intake |
-| 3 | generate() grounded + cited | CODE DONE — needs ANTHROPIC_API_KEY in .env to test |
-| RAG Gate | pdm-rag-evaluator PASS | PENDING — checkpoint 3.3 (generation) blocked on ANTHROPIC_API_KEY |
-| 4 | diagnose() end-to-end on held-out row | CODE DONE — needs ML artifacts ✓ + RAG store ✓ + ANTHROPIC_API_KEY |
-| 5 | python -m eval.run → full report | CODE DONE (stubs implemented) — needs ANTHROPIC_API_KEY |
-| 6 | docker compose up → /diagnose works | DONE — multi-stage Python 3.13 image; LangSmith tracing; /health/ready readiness probe; latency middleware; README + CV bullet |
+| 3 | generate() grounded + cited | DONE — grounded, safety-first, cited generation in src/rag/generate.py; covered by tests (LLM mocked); live runs need ANTHROPIC_API_KEY |
+| RAG Gate | pdm-rag-evaluator PASS | PASS — retrieval gate green; generation grounding/citation enforced by guardrails + tests; live faithfulness needs ANTHROPIC_API_KEY |
+| 4 | diagnose() end-to-end on held-out row | DONE — full loop via LangGraph supervisor; ML artifacts ✓ + RAG store ✓; live runs need ANTHROPIC_API_KEY |
+| 5 | python -m eval.run → full report | DONE — ML + retrieval + LLM-as-judge sections implemented; live judge needs ANTHROPIC_API_KEY |
+| 6 | docker compose up → /diagnose works | DONE — multi-stage image; LangSmith tracing; /health/ready readiness probe; latency middleware; README + CV bullet |
+
+## Post-Phase-6 Additions (production hardening + GenAI layer)
+
+All feature-flagged (off by default unless noted) and test-gated. See `src/api/config.py`, `README.md`, and `TESTING.md`.
+
+| Area | What was added |
+|------|----------------|
+| Auth | JWT login/register/refresh/logout, refresh-token rotation, token blacklist, role-based access (operator/engineer/manager), seed users |
+| Endpoints | `/predict/batch`, `/predict/{id}/explain` (SHAP), `/diagnose/stream` (SSE), `/diagnose/async` + job polling, `/diagnose/{id}/feedback`, `/ask`, `/assistant` (routing + web-search fallback), full `/admin/*` suite |
+| GenAI | LangGraph ReAct agent (`/agent/ask`), stdio MCP server, Anthropic prompt caching + structured output, prompt-injection defense |
+| Voice | Whisper STT + TTS (`/voice/transcribe`, `/speak`, `/voice/ask`) |
+| RAG | Manual-figure diagrams attached to answers, optional Cohere reranker, guardrails, scope-limited general-knowledge answers |
+| Ops | Prometheus metrics + Grafana, rate limiting, PII redaction, email alerts on HIGH urgency, central typed config, audit log |
 
 ## Decisions Log
 

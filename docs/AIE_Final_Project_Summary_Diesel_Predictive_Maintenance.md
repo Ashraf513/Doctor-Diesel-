@@ -50,7 +50,12 @@ A **diesel-engine predictive-maintenance system** that does two things and conne
            POST /diagnose → {fault_type, confidence, severity, urgency, repair_summary, sources}
 ```
 
-**Stack:** Python · scikit-learn · XGBoost · LangGraph · ChromaDB · Anthropic Claude API · FastAPI · Docker · LangSmith
+`/predict` and `/diagnose` are the headline endpoints above; the deployed service also adds JWT
+auth, batch/streaming/async diagnosis, SHAP explainability, free-text Q&A (`/ask`, `/assistant`),
+an agentic `/agent/ask` (LangGraph + MCP), voice I/O, and an admin/observability suite. See
+`README.md` and `TESTING.md` for the full endpoint surface.
+
+**Stack:** Python · scikit-learn · XGBoost · LangGraph · ChromaDB · Anthropic Claude API · OpenAI (voice) · FastAPI · Docker · Prometheus/Grafana · LangSmith
 
 ---
 
@@ -264,6 +269,17 @@ Documenting failures is a senior engineering signal. An interviewer who asks "wh
 - **Async FastAPI endpoints:** the LLM call is I/O-bound; `async def` + `await` enables concurrency without blocking.
 - **Independent LLM judge:** use a non-Claude model to score generation quality and remove self-preference bias.
 - **Feature importance analysis:** identify which harmonics and cylinder readings drive predictions — validate against domain physics.
+
+---
+
+## 14. Further Reading
+
+This document is the canonical concise project report. For more depth:
+
+- **`explanations.md`** (root) — every decision explained from first principles, plus glossary, failure log, and interview Q&A.
+- **`Doctor_Diesel_Project_Report.docx`** (root) — full formal report (16 sections + AI engineering section) for submission.
+- **`PROJECT_STATE.md`** — phase-gate pass/fail tracker.
+- **`docs/READING_GUIDE.md`** — which document to read, and when.
 
 ---
 

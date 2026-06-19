@@ -22,7 +22,7 @@ os.environ["AUDIT_LOG_PATH"] = str(_tmp_audit)
 from datetime import datetime, timezone
 
 from src.api.auth import create_access_token, hash_password, verify_password
-from src.api.db import create_user, init_db
+from src.api.db import create_user, get_user_by_username, init_db
 from src.api.main import app
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -138,17 +138,27 @@ def test_register_creates_operator(client):
     assert r.json()["role"] == "operator"
 
 
-def test_register_ignores_client_supplied_role(client):
-    """A client must never be able to self-assign manager/engineer (finding C-1)."""
+def test_register_allows_self_assigned_engineer(client):
+    """A client may self-assign the non-privileged `engineer` role at signup."""
+    r = client.post(
+        "/auth/register",
+        json={"username": "selfeng", "password": "longenoughpw", "role": "engineer"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["role"] == "engineer"
+
+
+def test_register_rejects_self_assigned_manager(client):
+    """A client must never be able to self-assign `manager` (finding C-1): the
+    admin-only role is rejected at the schema (422), no account is created, and
+    no token is issued."""
     r = client.post(
         "/auth/register",
         json={"username": "wannabeadmin", "password": "longenoughpw", "role": "manager"},
     )
-    assert r.status_code == 200, r.text
-    assert r.json()["role"] == "operator"
-    # And the granted token must not unlock manager-only endpoints.
-    token = r.json()["access_token"]
-    assert client.get("/admin/users", headers=_auth(token)).status_code == 403
+    assert r.status_code == 422, r.text
+    # The rejected username must not have been persisted.
+    assert get_user_by_username("wannabeadmin") is None
 
 
 def test_register_rejects_short_password(client):
@@ -157,6 +167,16 @@ def test_register_rejects_short_password(client):
         json={"username": "shortpw", "password": "short"},
     )
     assert r.status_code == 422
+
+
+def test_register_enforces_12_char_minimum(client):
+    """Backend matches the UI's 12-char policy (audit M-1): 8/11 chars are
+    rejected, exactly 12 is accepted."""
+    for pw in ("12345678", "12345678901"):  # 8 and 11 chars → rejected
+        r = client.post("/auth/register", json={"username": "twelvep", "password": pw})
+        assert r.status_code == 422, f"{pw!r} ({len(pw)} chars) should be rejected"
+    r = client.post("/auth/register", json={"username": "twelvep", "password": "123456789012"})
+    assert r.status_code == 200, r.text  # exactly 12 chars → accepted
 
 
 # ── /auth/me ──────────────────────────────────────────────────────────────────
@@ -453,6 +473,31 @@ def test_logout_revokes_token(client):
 def test_logout_without_token_returns_401(client):
     r = client.post("/auth/logout")
     assert r.status_code == 401
+
+
+def test_logout_revokes_paired_refresh_token(client):
+    """Passing the refresh token to /auth/logout must revoke it too, so it can no
+    longer be exchanged for new access tokens (full session termination)."""
+    login = client.post("/auth/login", json={"username": "eng", "password": "engpass"}).json()
+    access, refresh = login["access_token"], login["refresh_token"]
+
+    r = client.post("/auth/logout", headers=_auth(access), json={"refresh_token": refresh})
+    assert r.status_code == 200
+    assert r.json()["refresh_revoked"] is True
+
+    # The revoked refresh token can no longer mint a new access token.
+    r2 = client.post("/auth/refresh", json={"refresh_token": refresh})
+    assert r2.status_code == 401
+
+
+def test_logout_tolerates_invalid_refresh_token(client):
+    """A malformed/invalid refresh token in the logout body is ignored, not fatal —
+    the access token is still revoked and logout succeeds."""
+    access = _token(client, "eng", "engpass")
+    r = client.post("/auth/logout", headers=_auth(access), json={"refresh_token": "not-a-jwt"})
+    assert r.status_code == 200
+    assert r.json()["refresh_revoked"] is False
+    assert client.get("/auth/me", headers=_auth(access)).status_code == 401
 
 
 def test_logout_does_not_affect_other_tokens(client):

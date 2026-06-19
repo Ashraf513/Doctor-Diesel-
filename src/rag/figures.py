@@ -297,7 +297,9 @@ def figures_for_sections(
     seen: set[str] = set()
     for st in section_titles:
         for fig in by_section.get(st, []):
-            key = fig.get("image_file", "")
+            # Dedup by graphic_id so one diagram rendered on consecutive pages
+            # (g######_p189, g######_p190) collapses to a single figure.
+            key = fig.get("graphic_id") or fig.get("image_file", "")
             if key in seen:
                 continue
             seen.add(key)
@@ -340,9 +342,12 @@ def match_figures(
     seen: set[str] = set()
 
     def add(ref: dict) -> None:
-        if ref["image_url"] in seen:
+        # Dedup across both sources by graphic_id so the same diagram found by
+        # caption search and section-link (or on consecutive pages) shows once.
+        key = ref.get("graphic_id") or ref.get("image_url", "")
+        if key in seen:
             return
-        seen.add(ref["image_url"])
+        seen.add(key)
         results.append(ref)
 
     if store is not None and query and query.strip():

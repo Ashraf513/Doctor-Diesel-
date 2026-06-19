@@ -246,6 +246,22 @@ def test_label_uncertain_updates_record(client_manager, uncertain_file):
     assert r.json()["corrected_label"] == "Normal"
 
 
+def test_label_uncertain_preserves_other_records_and_file_integrity(client_manager, uncertain_file):
+    """The atomic rewrite must update only the target row and keep every other row
+    intact, leaving the file as valid one-object-per-line JSONL (no truncation)."""
+    with patch.object(admin_module, "_UNCERTAIN_PATH", uncertain_file):
+        client_manager.post("/admin/uncertain/unc-1/label", json={"corrected_label": "Normal"})
+
+    with open(uncertain_file, encoding="utf-8") as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    by_id = {r["id"]: r for r in rows}
+    assert len(rows) == 2  # nothing dropped
+    assert by_id["unc-1"]["corrected_label"] == "Normal"  # target updated
+    assert by_id["unc-2"]["corrected_label"] == "Compression"  # other row untouched
+    # No leftover temp files from the atomic write.
+    assert not list(uncertain_file.parent.glob("*.tmp"))
+
+
 def test_label_uncertain_invalid_label(client_manager, uncertain_file):
     with patch.object(admin_module, "_UNCERTAIN_PATH", uncertain_file):
         r = client_manager.post(

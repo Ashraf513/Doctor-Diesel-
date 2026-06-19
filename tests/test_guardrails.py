@@ -73,6 +73,37 @@ def test_check_grounded_specs_unsupported():
     assert "250" in msg
 
 
+def test_general_knowledge_line_does_not_license_fabricated_spec():
+    """A [General knowledge] note on one line must NOT disable spec-grounding for
+    a manual-attributed spec on another line (per-line scoping, not per-document)."""
+    summary = (
+        "Torque the head to 250 Nm [Low Power].\n"
+        "[General knowledge] Always let the engine cool first."
+    )
+    msg = check_grounded_specs(summary, _CHUNKS)
+    assert msg is not None
+    assert "250" in msg
+
+
+def test_general_knowledge_line_does_not_license_fabricated_citation():
+    """A general-knowledge line elsewhere must not license a citation that maps to
+    no retrieved source."""
+    summary = (
+        "Replace the pump. [Made Up Section]\n"
+        "[General knowledge] Inspect the wiring."
+    )
+    assert check_citation(summary, _SOURCES) is not None
+
+
+def test_citation_match_is_length_guarded():
+    """A trivially short citation must not match an unrelated source."""
+    from src.rag.guardrails import citation_matches_source
+
+    assert citation_matches_source("Low Power", ["Low Power"]) is True
+    assert citation_matches_source('Perkins Manual — "Low Power"', ["Low Power"]) is True
+    assert citation_matches_source("a", ["Low Power"]) is False
+
+
 # ── Aggregate verdict ─────────────────────────────────────────────────────────
 
 

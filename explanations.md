@@ -630,6 +630,12 @@ Output: {"fault_type": "Compression", "confidence": 0.98, "severity": 22.5,
 **`GET /health`** — liveness probe: "Is the process alive?" Returns `{"status": "ok"}` always.
 **`GET /health/ready`** — readiness probe: "Are artifacts loaded? Can this instance serve traffic?" Returns 503 if the ML pipeline isn't loaded yet.
 
+`/predict` and `/diagnose` are the two headline endpoints to understand first, but the deployed
+service is larger: JWT auth (`/auth/*`), batch/streaming/async diagnosis, SHAP explainability,
+free-text Q&A (`/ask`, `/assistant`), an agentic `/agent/ask` (LangGraph + an MCP server), voice
+I/O, and a manager-only admin/observability suite. The complete, copy-paste-tested endpoint list
+lives in `TESTING.md`; the feature flags that gate the optional ones are in `src/api/config.py`.
+
 ### Docker — containerization
 
 Docker packages the application and its dependencies into a **container** — an isolated, reproducible environment that runs the same everywhere (your laptop, a cloud server, a colleague's machine).

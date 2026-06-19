@@ -13,8 +13,11 @@ from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 import copy
 
-OUTPUTS = Path("Doctor-Diesel--main/notebooks/outputs")
-OUT_FILE = Path("Doctor_Diesel_Project_Report.docx")
+# Anchor paths to this script's folder so it produces the same output regardless
+# of the current working directory it's run from.
+_HERE = Path(__file__).resolve().parent
+OUTPUTS = _HERE / "notebooks" / "outputs"
+OUT_FILE = _HERE / "Doctor_Diesel_Project_Report.docx"
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -141,7 +144,7 @@ def build():
         ("Author", "Ashraf Bou Hamdan"),
         ("Program", "AI Engineering Bootcamp (SE Factory — Project 8)"),
         ("Date", "June 2026"),
-        ("Status", "Complete — All 6 Phases Delivered"),
+        ("Status", "Complete — All 6 Phases Delivered + Production Hardening & GenAI Layer"),
     ]
     for k, v in meta_lines:
         mp = doc.add_paragraph()
@@ -377,7 +380,8 @@ def build():
         "          │    [src/rag/]  ─ PDF ingest → ChromaDB store (118 chunks)\n"
         "          │                  retrieve() → generate() → cited repair summary\n"
         "          ▼\n"
-        "  [src/api/]   ─── FastAPI: POST /predict  |  POST /diagnose\n"
+        "  [src/api/]   ─── FastAPI: JWT auth · /predict · /diagnose · /ask · /assistant\n"
+        "                    · /agent/ask · voice · admin · streaming/async (see Section 11)\n"
         "          │\n"
         "          ▼\n"
         "  [eval/run.py]  ─── Unified report: ML metrics + Retrieval metrics + LLM-as-judge\n"
@@ -896,7 +900,8 @@ def build():
     add_heading(doc, "11.1 FastAPI", level=2)
     add_body(doc, (
         "FastAPI is a modern Python web framework for building REST APIs. "
-        "It automatically generates interactive documentation at /docs."
+        "It automatically generates interactive documentation at /docs. "
+        "The two endpoints below are the headline of the system:"
     ))
     add_table(doc,
         ["Endpoint", "Method", "Input", "Output"],
@@ -905,6 +910,29 @@ def build():
             ["/health/ready", "GET", "None", "{'status': 'ready', 'ml_loaded': true, 'rag_loaded': true}"],
             ["/predict", "POST", "84 sensor values", "fault_type, confidence, severity"],
             ["/diagnose", "POST", "84 sensor values", "Full result: fault + severity + urgency + repair_summary + sources"],
+        ]
+    )
+    doc.add_paragraph()
+    add_body(doc, (
+        "Around that core loop the deployed service grew into a full production API surface. "
+        "All endpoints require a JWT bearer token except /health, /health/ready, /metrics, /docs, "
+        "and the root redirect. Copy-paste curl recipes for every endpoint live in TESTING.md."
+    ))
+    add_table(doc,
+        ["Group", "Endpoints", "Purpose"],
+        [
+            ["Auth", "/auth/login · /register · /refresh · /logout · /me",
+             "JWT access + refresh tokens, refresh rotation, blacklist on logout, role-based access"],
+            ["ML", "/predict · /predict/batch · /predict/{id}/explain",
+             "Fault + severity; batch up to 100 rows; SHAP feature attributions"],
+            ["Diagnosis", "/diagnose · /diagnose/stream · /diagnose/async · /diagnose/jobs/{id} · /diagnose/{id}/feedback",
+             "Full ML→RAG loop; SSE token streaming; async job queue; thumbs up/down feedback"],
+            ["Assistant", "/ask · /agent/ask · /assistant",
+             "Grounded manual Q&A; agentic tool-calling; auto-routing sensor-vs-question with web-search fallback"],
+            ["Voice", "/voice/transcribe · /speak · /voice/ask",
+             "Whisper speech-to-text + text-to-speech; full spoken question→answer loop"],
+            ["Admin (manager)", "/admin/users · /audit · /stats · /trends · /feedback · /uncertain · /model/* · /rag/clear",
+             "User CRUD, audit/stats dashboards, active-learning queue, model versioning, RAG store management"],
         ]
     )
 
@@ -939,10 +967,70 @@ def build():
     doc.add_paragraph()
     add_heading(doc, "11.4 Observability", level=2)
     add_body(doc, (
-        "Every API request is logged with method, path, status code, and wall-clock latency (in milliseconds). "
-        "LangGraph traces can be sent to LangSmith for step-by-step visibility into every diagnose() call."
+        "Every API request is logged (structured JSON) with method, path, status code, a correlation "
+        "request-ID, and wall-clock latency in milliseconds. Prometheus metrics are exposed at /metrics "
+        "(including a custom fault-prediction counter), with a docker-compose Prometheus + Grafana stack "
+        "for dashboards. LangGraph traces can be sent to LangSmith for step-by-step visibility into every "
+        "diagnose() call. Every diagnosis is also written to an append-only audit log."
     ))
     add_code_block(doc, "# Enable LangSmith tracing in .env:\nLANGSMITH_API_KEY=your_key_here\nLANGCHAIN_TRACING_V2=true")
+
+    doc.add_paragraph()
+    add_heading(doc, "11.5 Security & Access Control", level=2)
+    add_body(doc, (
+        "The service ships with authentication and authorization rather than leaving them as a to-do:"
+    ))
+    for item in [
+        "JWT bearer auth on every endpoint except the health/metrics/docs probes",
+        "Short-lived access tokens (1h) + refresh tokens (7d) with refresh-token rotation and a server-side blacklist (logout revokes immediately)",
+        "Three roles — operator, engineer, manager — with manager-only admin endpoints; self-registration always creates a low-privilege operator (the role is server-assigned, never client-supplied)",
+        "Per-IP rate limiting (slowapi), password strength rules (>= 12 chars for self-registration), CORS lock-down (no wildcard + credentials), and optional PII redaction of logged free-text",
+    ]:
+        doc.add_paragraph(item, style="List Bullet")
+
+    doc.add_paragraph()
+    add_heading(doc, "11.6 Beyond the Core Loop — Assistant, Agent & Voice", level=2)
+    add_body(doc, (
+        "On top of /predict and /diagnose, the API adds higher-level entry points:"
+    ))
+    for item in [
+        "/ask — grounded, cited free-text Q&A over the Perkins manual (same retrieve→generate pipeline, scope-limited to diesel/generator topics).",
+        "/assistant — one entry point that routes input: sensor data → ML severity bands; a question → RAG, falling back to Claude web search when the manual doesn't cover it. Returns markdown with a 'Sources Used' section.",
+        "/agent/ask — a LangGraph ReAct agent that chooses its own tools (search_manual, lookup_fault_repair, diagnose_from_sensors, assess_urgency) and loops until it can answer. The same tools are also exposed over the Model Context Protocol (MCP) so Claude Desktop / Cursor can call them directly.",
+        "Voice I/O — /voice/transcribe (Whisper STT), /speak (TTS), and /voice/ask (the full spoken question → grounded answer → spoken reply loop).",
+    ]:
+        doc.add_paragraph(item, style="List Bullet")
+    doc.add_paragraph()
+    add_note_box(doc,
+        "These GenAI features sit behind feature flags and are off by default, so the core diagnose loop "
+        "stays simple and the service still starts when an optional provider key is absent. Prompt-injection "
+        "defenses and an anti-hallucination prompt protect the agent and RAG paths.",
+        label="GENAI LAYER")
+
+    doc.add_paragraph()
+    add_heading(doc, "11.7 Configuration & Feature Flags", level=2)
+    add_body(doc, (
+        "Configuration is centralized in src/api/config.py (pydantic-settings, read from environment / .env). "
+        "Two variables are required at startup — the app refuses to boot without them: JWT_SECRET_KEY "
+        "(signs tokens) and ANTHROPIC_API_KEY (RAG generation + LLM-as-judge). Optional capabilities are "
+        "feature-flagged and off by default unless noted:"
+    ))
+    add_table(doc,
+        ["Flag", "Default", "Enables"],
+        [
+            ["AGENT_ENABLED", "off", "/agent/ask LangGraph ReAct agent"],
+            ["AUDIO_ENABLED", "off", "Voice endpoints (needs OPENAI_API_KEY)"],
+            ["WEB_SEARCH_ENABLED", "off", "/assistant web-search fallback"],
+            ["RERANK_ENABLED", "off", "Cohere cross-encoder reranking (needs COHERE_API_KEY)"],
+            ["STRUCTURED_OUTPUT_ENABLED", "off", "Typed repair object via forced tool-calling"],
+            ["GUARDRAILS_STRICT", "off", "Hard-fail generation on guardrail violations"],
+            ["EMAIL_ALERTS_ENABLED", "off", "SMTP alert on HIGH-urgency diagnoses"],
+            ["REDACTION_ENABLED", "off", "PII redaction of logged free-text"],
+            ["FIGURES_ENABLED", "on", "Attach matched manual diagrams (inert until the figure store is built)"],
+            ["FEATURE_PARSE_LLM_ENABLED", "on", "LLM fallback for messy /predict + /diagnose input"],
+            ["RATE_LIMIT_ENABLED", "on", "Per-IP rate limiting"],
+        ]
+    )
 
     doc.add_page_break()
 
@@ -1072,9 +1160,11 @@ def build():
          "It does NOT predict how many hours until failure (RUL). "
          "RUL requires time-series run-to-failure data, which this dataset does not contain."),
         ("Production Readiness",
-         "The system is containerized and has health check endpoints, but it is not battle-tested at scale. "
-         "For a real production deployment you would add rate limiting, authentication, "
-         "monitoring alerts, and a proper model retraining pipeline."),
+         "The system is containerized with health/readiness probes, JWT auth + role-based access, "
+         "per-IP rate limiting, Prometheus/Grafana metrics, an audit log, and HIGH-urgency email alerts — "
+         "but it is not yet battle-tested at scale. The honest remaining gaps are a proper automated model "
+         "retraining/rollback pipeline (versioning exists, retraining is manual), multi-instance shared state "
+         "(rate-limit and job stores default to single-worker unless backed by Redis), and load testing."),
     ]
 
     for title, text in caveats:

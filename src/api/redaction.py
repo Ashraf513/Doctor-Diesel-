@@ -19,8 +19,11 @@ import os
 
 logger = logging.getLogger("diesel_pdm.redaction")
 
-# Keys whose values are user-supplied free text and may carry PII.
-_FREE_TEXT_FIELDS = {"comment", "question", "repair_summary", "answer"}
+# Keys whose values are user-supplied free text and may carry PII. "input" is the
+# /assistant endpoint's raw free-text field (a sensor vector OR a typed question) —
+# it must be redacted too, or a question routed through /assistant would land in the
+# audit log un-scrubbed while the same text via /ask (logged as "question") would not.
+_FREE_TEXT_FIELDS = {"comment", "question", "repair_summary", "answer", "input"}
 
 _analyzer = None
 _anonymizer = None

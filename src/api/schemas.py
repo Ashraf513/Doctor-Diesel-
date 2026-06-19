@@ -1,5 +1,5 @@
 import math
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -27,6 +27,16 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class LogoutRequest(BaseModel):
+    """Optional logout body. Supply the paired refresh_token to revoke it too and
+    fully end the session; omit it to revoke only the presented access token."""
+
+    refresh_token: Optional[str] = Field(
+        default=None,
+        description="The paired refresh token to revoke alongside the access token",
+    )
+
+
 class UserInfo(BaseModel):
     user_id: int
     username: str
@@ -36,20 +46,34 @@ class UserInfo(BaseModel):
 class UserRegister(BaseModel):
     """Self-registration payload.
 
-    Note: there is deliberately NO `role` field. Self-registration always creates
-    the lowest-privilege `operator` account; a client cannot choose its own role
-    (that would be a privilege-escalation path). Elevation to engineer/manager is
-    only possible via the authenticated, manager-only POST /admin/users endpoint.
-    Any `role` sent by a client is ignored.
+    A client may self-assign only the two non-privileged roles, `operator` or
+    `engineer` (defaults to `operator` when omitted). `manager` is deliberately
+    NOT accepted here: it controls the admin API (user management, model ops), so
+    allowing anonymous signup to pick it would be a privilege-escalation path
+    (finding C-1). Any value other than operator/engineer is rejected with 422.
+    Elevation to `manager` is only possible via the authenticated, manager-only
+    POST /admin/users endpoint.
     """
 
     username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
-    password: str = Field(min_length=8)
+    password: str = Field(
+        min_length=12,
+        max_length=72,
+        description="12–72 characters (bcrypt silently truncates beyond 72 bytes)",
+    )
+    role: Literal["operator", "engineer"] = Field(
+        default="operator",
+        description="Self-assignable role. Only 'operator' or 'engineer'; 'manager' is admin-only.",
+    )
 
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
-    password: str = Field(min_length=8)
+    password: str = Field(
+        min_length=12,
+        max_length=72,
+        description="12–72 characters (bcrypt silently truncates beyond 72 bytes)",
+    )
     role: Literal["operator", "engineer", "manager"]
 
 
@@ -75,6 +99,27 @@ class FeatureVector(BaseModel):
         if any(not math.isfinite(x) for x in v):
             raise ValueError("All features must be finite (no inf or nan values)")
         return v
+
+
+class FeatureInput(BaseModel):
+    """Loosely-typed input for /predict and /diagnose.
+
+    Accepts EITHER a strict array of {N_FEATURES} numbers (the original contract)
+    OR a free-form string of values — comma/space/newline-separated, bracketed,
+    a pasted spreadsheet column, JSON, or natural language. Strings are normalized
+    to the array by src.integration.feature_parse.normalize_features (deterministic
+    first, Anthropic LLM fallback for messy input). Length/finiteness are enforced
+    there, not here, since a raw string has no length to validate up front.
+    """
+
+    features: Union[str, list[float]] = Field(
+        ...,
+        description=(
+            f"Either an array of exactly {N_FEATURES} engine sensor features (order "
+            "per DATA_CONTRACT.md), or a string of those values (e.g. '1, 2, 3' or "
+            "'[1 2 3]') that will be normalized into the array."
+        ),
+    )
 
 
 class FaultPrediction(BaseModel):
@@ -183,6 +228,53 @@ class AgentAskResponse(BaseModel):
     tools_used: list[str] = Field(
         default_factory=list,
         description="Ordered list of tools the model chose to call (the agentic trace)",
+    )
+
+
+# ── Unified assistant schemas (routing + orchestration) ───────────────────────
+
+
+class AssistantRequest(BaseModel):
+    """Free-text input for the unified /assistant entry point.
+
+    May be a sensor vector (numbers in any loose format) OR a textual
+    troubleshooting question — the router decides which pipeline runs.
+    """
+
+    input: str = Field(
+        ...,
+        min_length=1,
+        max_length=4000,
+        description="Sensor values (e.g. '1, 2, 3 ...') or a free-text repair question",
+    )
+
+
+class AssistantResponse(BaseModel):
+    path: Literal["sensor_data", "question"] = Field(
+        description="Which pipeline handled the input: ML (sensor_data) or RAG/web (question)"
+    )
+    answer: str = Field(
+        description="Structured markdown answer (bold headers + a 'Sources Used:' section)"
+    )
+    sources: list[str] = Field(
+        default_factory=list,
+        description="Manual section titles (manual answer) or result URLs (web answer)",
+    )
+    fault_type: Optional[str] = Field(
+        default=None, description="Predicted fault type (sensor_data path only)"
+    )
+    severity: Optional[float] = Field(
+        default=None, description="Predicted severity percentage (sensor_data path only)"
+    )
+    severity_band: Optional[Literal["normal", "low", "high"]] = Field(
+        default=None, description="Severity band: normal (0%), low (1-20%), high (>20%)"
+    )
+    urgency: Optional[str] = Field(
+        default=None,
+        description="Paging urgency (NONE/LOW/MEDIUM/HIGH) for sensor_data; drives alerts",
+    )
+    used_web_search: bool = Field(
+        default=False, description="True when the answer came from the web-search fallback"
     )
 
 

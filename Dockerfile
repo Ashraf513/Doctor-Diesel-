@@ -52,4 +52,13 @@ USER appuser
 
 EXPOSE 8000
 
+# When this container runs BEHIND A TRUSTED REVERSE PROXY (nginx, an ALB, etc.),
+# add proxy-header handling so the per-IP rate limit and request logs see the real
+# client IP instead of the proxy's:
+#   CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000", \
+#        "--proxy-headers", "--forwarded-allow-ips", "<proxy-ip-or-cidr>"]
+# Do NOT use --forwarded-allow-ips=* when the port is exposed directly (as in the
+# bundled docker-compose): it would let any client spoof X-Forwarded-For and evade
+# the IP-based limit on the unauthenticated /auth/login + /auth/register endpoints.
+# (Authenticated endpoints are already keyed per-user, so they are unaffected.)
 CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

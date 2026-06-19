@@ -81,6 +81,23 @@ def test_run_agent_parses_answer_sources_and_tools():
     assert "Engine Cranks but Will Not Start" in result["sources"]
 
 
+def test_run_agent_passes_recursion_limit(monkeypatch):
+    """The ReAct loop is invoked with an explicit recursion cap (audit H-2)."""
+    from src.agent.graph import _DEFAULT_RECURSION_LIMIT
+
+    fake_agent = MagicMock()
+    fake_agent.invoke.return_value = {"messages": []}
+
+    run_agent(fake_agent, "any question")
+    _args, kwargs = fake_agent.invoke.call_args
+    assert kwargs["config"]["recursion_limit"] == _DEFAULT_RECURSION_LIMIT
+
+    monkeypatch.setenv("AGENT_RECURSION_LIMIT", "3")
+    run_agent(fake_agent, "any question")
+    _args, kwargs = fake_agent.invoke.call_args
+    assert kwargs["config"]["recursion_limit"] == 3
+
+
 # ── Endpoint ──────────────────────────────────────────────────────────────────
 
 

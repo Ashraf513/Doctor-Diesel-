@@ -14,7 +14,23 @@ as the supervisor).
 
 from __future__ import annotations
 
+import os
+
 from src.agent.tools import TOOL_SPECS, build_tools
+
+# Hard ceiling on the ReAct loop's super-steps (audit H-2). LangGraph defaults to
+# 25; a single field question needs only a few tool rounds, so an explicit, low
+# cap bounds worst-case token cost + latency and stops a tool-looping prompt from
+# running away. Each tool round is ~2 steps (model turn + tool turn), so 8 allows
+# roughly three tool calls before a final answer. Override with AGENT_RECURSION_LIMIT.
+_DEFAULT_RECURSION_LIMIT = 8
+
+
+def _agent_recursion_limit() -> int:
+    try:
+        return max(1, int(os.environ.get("AGENT_RECURSION_LIMIT", _DEFAULT_RECURSION_LIMIT)))
+    except (TypeError, ValueError):
+        return _DEFAULT_RECURSION_LIMIT
 
 # Scope + tool-use policy for the agent. The citation rules are imported from
 # generate.py so the manual-grounding policy lives in exactly one place.
@@ -75,7 +91,10 @@ def run_agent(agent, question: str) -> dict:
     """
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-    final_state = agent.invoke({"messages": [HumanMessage(content=question)]})
+    final_state = agent.invoke(
+        {"messages": [HumanMessage(content=question)]},
+        config={"recursion_limit": _agent_recursion_limit()},
+    )
     messages = final_state["messages"]
 
     answer = ""

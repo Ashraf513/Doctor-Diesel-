@@ -17,6 +17,8 @@ Endpoints:
 
 import json
 import os
+import tempfile
+import threading
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -54,6 +56,36 @@ def _read_jsonl_tail(path: Path, max_lines: int = _AUDIT_READ_CAP) -> list[dict]
         except json.JSONDecodeError:
             continue
     return entries
+
+
+# Serialises the read-modify-write of a JSONL file within this process so two
+# concurrent label edits cannot interleave. (Cross-process safety relies on the
+# atomic replace below; queue labelling is a rare, single-admin operation.)
+_jsonl_rewrite_lock = threading.Lock()
+
+
+def _atomic_write_lines(path: Path, lines: list[str]) -> None:
+    """Replace `path` with `lines` atomically.
+
+    Writes to a temp file in the same directory, fsyncs, then os.replace()s it —
+    so a concurrent reader (or a crash mid-write) sees either the complete old
+    file or the complete new one, never a truncated/corrupt file. os.replace is
+    atomic on POSIX and Windows when both paths are on the same filesystem.
+    """
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.writelines(lines)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        # Never leak the temp file if anything goes wrong before the replace.
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 # ── User management ───────────────────────────────────────────────────────────
@@ -245,24 +277,15 @@ def get_feedback(
 ) -> dict:
     """Return a page of feedback records (newest first) and the rolling NPS score.
 
-    NPS/promoters/detractors are computed over ALL records; only `records` is
-    paged. Total count is in `X-Total-Count`. Manager only.
+    NPS/promoters/detractors are computed over the retained records; only
+    `records` is paged. Total count is in `X-Total-Count`. Manager only.
     """
     if not _FEEDBACK_PATH.exists():
         response.headers["X-Total-Count"] = "0"
         return {"nps": None, "total": 0, "records": [], "limit": limit, "offset": offset}
 
-    records: list[dict] = []
-    with open(_FEEDBACK_PATH, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                records.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
-
+    # Bounded read (rolling tail) so a large feedback log cannot OOM the process.
+    records = _read_jsonl_tail(_FEEDBACK_PATH)
     total = len(records)
     promoters = sum(1 for r in records if r.get("rating") == 1)
     detractors = sum(1 for r in records if r.get("rating") == -1)
@@ -305,19 +328,13 @@ def get_uncertain_queue(
     if not _UNCERTAIN_PATH.exists():
         response.headers["X-Total-Count"] = "0"
         return []
-    samples: list[dict] = []
-    with open(_UNCERTAIN_PATH, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                s = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if unlabelled_only and s.get("corrected_label") is not None:
-                continue
-            samples.append(s)
+    # Bounded read (rolling tail) so a large queue cannot OOM the process; file
+    # order is preserved, so paging stays FIFO.
+    samples = [
+        s
+        for s in _read_jsonl_tail(_UNCERTAIN_PATH)
+        if not (unlabelled_only and s.get("corrected_label") is not None)
+    ]
     response.headers["X-Total-Count"] = str(len(samples))
     return [UncertainSample(**s) for s in samples[offset : offset + limit]]
 
@@ -342,34 +359,38 @@ def label_uncertain_sample(
             status_code=status.HTTP_404_NOT_FOUND, detail="No uncertain queue found"
         )
 
+    # Read-modify-write under a lock and replace the file atomically, so a
+    # concurrent append from /predict or /diagnose cannot corrupt the queue and a
+    # crash mid-write cannot truncate it. The full file is read (never the capped
+    # tail) so rewriting preserves every existing entry.
     updated: UncertainSample | None = None
     updated_lines: list[str] = []
 
-    with open(_UNCERTAIN_PATH, encoding="utf-8") as f:
-        for line in f:
-            stripped = line.strip()
-            if not stripped:
-                updated_lines.append(line)
-                continue
-            try:
-                s = json.loads(stripped)
-            except json.JSONDecodeError:
-                updated_lines.append(line)
-                continue
-            if s.get("id") == sample_id:
-                s["corrected_label"] = body.corrected_label
-                updated = UncertainSample(**s)
-                updated_lines.append(json.dumps(s) + "\n")
-            else:
-                updated_lines.append(line)
+    with _jsonl_rewrite_lock:
+        with open(_UNCERTAIN_PATH, encoding="utf-8") as f:
+            for line in f:
+                stripped = line.strip()
+                if not stripped:
+                    updated_lines.append(line)
+                    continue
+                try:
+                    s = json.loads(stripped)
+                except json.JSONDecodeError:
+                    updated_lines.append(line)
+                    continue
+                if s.get("id") == sample_id:
+                    s["corrected_label"] = body.corrected_label
+                    updated = UncertainSample(**s)
+                    updated_lines.append(json.dumps(s) + "\n")
+                else:
+                    updated_lines.append(line)
 
-    if updated is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"Sample '{sample_id}' not found"
-        )
+        if updated is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"Sample '{sample_id}' not found"
+            )
 
-    with open(_UNCERTAIN_PATH, "w", encoding="utf-8") as f:
-        f.writelines(updated_lines)
+        _atomic_write_lines(_UNCERTAIN_PATH, updated_lines)
 
     return updated
 

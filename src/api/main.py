@@ -1,12 +1,13 @@
+import asyncio
 import json
 import logging
 import os
 import time
 import uuid
-from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import anyio
 import numpy as np
 from fastapi import (
     BackgroundTasks,
@@ -24,6 +25,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from jose import JWTError, jwt
 from prometheus_client import Counter
 from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -51,21 +53,37 @@ from src.api.auth import (
     require_role,
 )
 from src.api.config import get_settings
-from src.api.db import create_user, init_db, revoke_jti
+from src.api.db import (
+    cache_explain_row,
+    create_job,
+    create_user,
+    get_explain_row,
+    get_job,
+    init_db,
+    prune_explain_rows,
+    prune_jobs,
+    purge_expired_revocations,
+    revoke_jti,
+    set_job_error,
+    set_job_result,
+)
 from src.api.email_service import send_high_urgency_alert
 from src.api.redaction import redact_entry
 from src.api.schemas import (
     AgentAskResponse,
     AskRequest,
     AskResponse,
+    AssistantRequest,
+    AssistantResponse,
     AsyncJobResponse,
     BatchFeatureVector,
     BatchPredictionResult,
     DiagnosisFeedback,
     DiagnosisResult,
     FaultPrediction,
-    FeatureVector,
+    FeatureInput,
     JobStatusResponse,
+    LogoutRequest,
     RefreshRequest,
     SpeakRequest,
     Token,
@@ -76,8 +94,9 @@ from src.api.schemas import (
     VoiceAskResponse,
 )
 from src.data.constants import REPO_ROOT
+from src.integration.feature_parse import FeatureParseError, normalize_features
 from src.integration.supervisor import run_diagnosis
-from src.ml.predict import load_inference_artifacts, predict_fault
+from src.ml.predict import load_inference_artifacts, predict_fault, predict_fault_batch
 
 _settings = get_settings()
 
@@ -137,19 +156,57 @@ def _validate_env() -> None:
 
 _artifacts: dict = {}
 
-# Async job store — keyed by job_id, LRU-capped at 500 entries
-_job_store: OrderedDict = OrderedDict()
+# Async job + explain caches are persisted in the shared SQLite store (src.api.db),
+# NOT in process memory, so they stay consistent across uvicorn workers: a job
+# submitted on one worker is pollable on any other. Each is capacity-capped by
+# pruning the oldest entries after a write.
 _JOB_STORE_MAX = 500
-
-# Explain cache — stores raw_row per request_id, LRU-capped at 100 entries
-_explain_cache: OrderedDict = OrderedDict()
 _EXPLAIN_CACHE_MAX = 100
 
-# Rate limiter — keyed by client IP address.
+# Rate limiter — keyed by authenticated user when a valid bearer token is present,
+# else by client IP.
 # Disable via RATE_LIMIT_ENABLED=false (e.g. in tests, where many login calls
 # from one client would otherwise trip the limit since storage is process-wide).
+# For multi-worker deployments set RATE_LIMIT_STORAGE_URI (e.g. redis://...) so the
+# limit is shared across workers; empty = in-memory (single-worker only).
 _RATE_LIMIT_ENABLED = _settings.rate_limit_enabled
-_limiter = Limiter(key_func=get_remote_address, enabled=_RATE_LIMIT_ENABLED)
+
+
+def _user_or_ip_key(request: Request) -> str:
+    """Rate-limit key: per authenticated user (sub claim) when a valid bearer token
+    is presented, else the client IP.
+
+    Keying authenticated traffic by user id makes the limit correct behind a shared
+    NAT / reverse proxy — where every client otherwise collapses to one source IP —
+    and bounds the LLM spend any single account can drive on the costly endpoints
+    (/ask, /diagnose, /assistant, /agent/ask). Unauthenticated endpoints
+    (login/register/refresh) have no token and fall back to the IP, which is what
+    brute-force protection wants. Best-effort and never raises: the token signature
+    is verified (a forged token falls back to the IP and is rejected by the endpoint
+    anyway), and any decode failure falls back to the IP.
+    """
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[len("Bearer "):].strip()
+        secret = os.environ.get("JWT_SECRET_KEY")
+        if token and secret:
+            try:
+                claims = jwt.decode(
+                    token, secret, algorithms=[os.environ.get("JWT_ALGORITHM", "HS256")]
+                )
+                sub = claims.get("sub")
+                if sub:
+                    return f"user:{sub}"
+            except JWTError:
+                pass
+    return get_remote_address(request)
+
+
+_limiter = Limiter(
+    key_func=_user_or_ip_key,
+    enabled=_RATE_LIMIT_ENABLED,
+    storage_uri=_settings.rate_limit_storage_uri or None,
+)
 
 # Prometheus custom counter for fault type distribution
 _fault_counter = Counter(
@@ -162,11 +219,32 @@ _fault_counter = Counter(
 _manager_only = require_role("manager")
 
 
+# Housekeeping: every logout / refresh-rotation inserts a row into the JWT
+# blacklist (revoked_tokens). Without reaping, that table grows unbounded and is
+# read on every authenticated request. This loop periodically deletes entries
+# whose token has already expired (rejected by signature/expiry checks anyway).
+# The blocking SQLite call is offloaded to a worker thread so it never stalls the
+# event loop. Interval overridable via REVOCATION_PURGE_INTERVAL_S (default 1h).
+_REVOCATION_PURGE_INTERVAL_S = int(os.environ.get("REVOCATION_PURGE_INTERVAL_S", "3600"))
+
+
+async def _revocation_purge_loop(interval_s: int = _REVOCATION_PURGE_INTERVAL_S) -> None:
+    while True:
+        try:
+            removed = await anyio.to_thread.run_sync(purge_expired_revocations)
+            if removed:
+                logger.info("Purged %d expired token revocations.", removed)
+        except Exception as exc:  # noqa: BLE001 — housekeeping must never crash the app
+            logger.warning("Revocation purge failed: %s", exc)
+        await asyncio.sleep(interval_s)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _validate_env()
     init_db()
     logger.info("User DB initialised.")
+    purge_task = asyncio.create_task(_revocation_purge_loop())
 
     logger.info("Loading ML inference artifacts ...")
     pipeline, clf, reg, encoder, version_info = load_inference_artifacts()
@@ -232,6 +310,11 @@ async def lifespan(app: FastAPI):
                 logger.warning("Agent not built: %s", exc)
 
     yield
+    purge_task.cancel()
+    try:
+        await purge_task
+    except asyncio.CancelledError:
+        pass
     _artifacts.clear()
     logger.info("Artifacts cleared on shutdown.")
 
@@ -369,14 +452,15 @@ def login(request: Request, credentials: UserLogin) -> Token:
 @app.post("/auth/register", response_model=Token, tags=["auth"])
 @_limiter.limit("5/minute")
 def register(request: Request, data: UserRegister) -> Token:
-    """Self-registration: create a new low-privilege account and return a JWT.
+    """Self-registration: create a new account and return a JWT.
 
-    Self-registration ALWAYS creates an `operator`. The role is server-assigned,
-    never taken from the request — accepting a client-supplied role here would let
-    anyone mint themselves a `manager` token and take over the admin API.
+    The client may pick a non-privileged role (`operator` or `engineer`, default
+    `operator`). `manager` is rejected by the UserRegister schema (422) — accepting
+    it here would let anyone mint themselves a manager token and take over the admin
+    API. Manager accounts are created only via the manager-only POST /admin/users.
     """
     try:
-        user = create_user(data.username, hash_password(data.password), "operator")
+        user = create_user(data.username, hash_password(data.password), data.role)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     access = create_access_token(user["id"], user["username"], user["role"])
@@ -408,14 +492,31 @@ def refresh_endpoint(request: Request, body: RefreshRequest) -> Token:
 
 
 @app.post("/auth/logout", tags=["auth"])
-def logout(claims: dict = Depends(get_current_claims)) -> dict:
-    """Revoke the presented token by blacklisting its jti.
+def logout(
+    claims: dict = Depends(get_current_claims),
+    body: LogoutRequest | None = None,
+) -> dict:
+    """Revoke the presented access token, and — if supplied — its refresh token.
 
-    After logout the same token is rejected (401) on every authenticated
-    endpoint, even though it has not yet expired.
+    After logout the access token is rejected (401) on every authenticated
+    endpoint, even though it has not yet expired. Pass the paired `refresh_token`
+    in the body to revoke it too; otherwise it could still be exchanged for new
+    access tokens until it expires, so the session would not be fully ended.
+    An already-invalid/expired refresh token is ignored (it is unusable anyway).
     """
     revoke_jti(claims.get("jti"), claims.get("exp"))
-    return {"status": "logged out"}
+
+    refresh_revoked = False
+    if body is not None and body.refresh_token:
+        try:
+            refresh_claims = decode_token(body.refresh_token, expected_type="refresh")
+        except HTTPException:
+            refresh_claims = None
+        if refresh_claims is not None:
+            revoke_jti(refresh_claims.get("jti"), refresh_claims.get("exp"))
+            refresh_revoked = True
+
+    return {"status": "logged out", "refresh_revoked": refresh_revoked}
 
 
 # ── Health probes (unauthenticated — Docker healthcheck must not need a token) ──
@@ -444,16 +545,46 @@ def readiness_check() -> dict:
 # ── ML endpoints (authenticated) ─────────────────────────────────────────────
 
 
+def _resolve_features(body: FeatureInput, rid: str | None) -> list[float]:
+    """Normalize loose /predict + /diagnose input into a validated feature list.
+
+    Accepts an array or a free-form string of values (deterministic parse first,
+    Anthropic LLM fallback for messy/natural-language input). Maps failures to the
+    same HTTP semantics the diagnosis endpoints already use: 422 for bad input,
+    503 if the LLM fallback is needed but unconfigured, 502 if it fails transiently.
+    """
+    try:
+        return normalize_features(body.features)
+    except FeatureParseError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except EnvironmentError as exc:
+        logger.error("Feature-parse LLM configuration error rid=%s: %s", rid, exc)
+        raise HTTPException(
+            status_code=503, detail="LLM service is not configured. Contact an administrator."
+        )
+    except RuntimeError as exc:
+        logger.error("Feature-parse LLM service error rid=%s: %s", rid, exc)
+        raise HTTPException(
+            status_code=502,
+            detail="The input-parsing service is temporarily unavailable. Please retry.",
+        )
+
+
 @app.post("/predict", response_model=FaultPrediction, tags=["diagnosis"])
 @_limiter.limit("30/minute")
 def predict_endpoint(
     request: Request,
-    body: FeatureVector = Body(...),
+    body: FeatureInput = Body(...),
     current_user: dict = Depends(get_current_user),
 ) -> FaultPrediction:
-    """ML-only: fault type, confidence, severity from raw sensor features."""
+    """ML-only: fault type, confidence, severity from raw sensor features.
+
+    `features` may be the array of {N_FEATURES} values or a free-form string of
+    them (e.g. '1, 2, 3'); strings are normalized first (see _resolve_features).
+    """
     t0 = time.perf_counter()
-    raw_row = np.array(body.features, dtype=np.float32)
+    rid = getattr(request.state, "request_id", None)
+    raw_row = np.array(_resolve_features(body, rid), dtype=np.float32)
     result = predict_fault(
         raw_row,
         _artifacts["pipeline"],
@@ -464,7 +595,6 @@ def predict_endpoint(
     vi = _artifacts.get("version_info", {})
     result["model_version"] = f"{vi.get('model_name', '?')}:{vi.get('clf_hash', '?')}"
     result["low_confidence"] = result["confidence"] < _CONFIDENCE_THRESHOLD
-    rid = getattr(request.state, "request_id", None)
     _fault_counter.labels(endpoint="/predict", fault_type=result["fault_type"]).inc()
     _append_audit(
         {
@@ -484,13 +614,13 @@ def predict_endpoint(
         request_id=rid,
     )
     _maybe_queue_uncertain(rid, raw_row, result)
-    # Cache raw_row for explain endpoint; key is echoed in response so caller
-    # can call /predict/{request_id}/explain without reading response headers.
+    # Cache raw_row for the explain endpoint (in the shared store so any worker can
+    # serve the follow-up); key is echoed in the response so the caller can call
+    # /predict/{request_id}/explain without reading response headers.
     cache_key = rid or str(uuid.uuid4())
     result["request_id"] = cache_key
-    _explain_cache[cache_key] = raw_row
-    if len(_explain_cache) > _EXPLAIN_CACHE_MAX:
-        _explain_cache.popitem(last=False)
+    cache_explain_row(cache_key, raw_row.tolist())
+    prune_explain_rows(_EXPLAIN_CACHE_MAX)
     return FaultPrediction(**result)
 
 
@@ -507,15 +637,16 @@ def predict_batch_endpoint(
     vi = _artifacts.get("version_info", {})
     model_version = f"{vi.get('model_name', '?')}:{vi.get('clf_hash', '?')}"
 
-    for row_list in body.features:
-        raw_row = np.array(row_list, dtype=np.float32)
-        result = predict_fault(
-            raw_row,
-            _artifacts["pipeline"],
-            _artifacts["clf"],
-            _artifacts["reg"],
-            _artifacts["encoder"],
-        )
+    # One vectorized pass over the whole batch instead of a sklearn call per row.
+    rows = np.array(body.features, dtype=np.float32)
+    results = predict_fault_batch(
+        rows,
+        _artifacts["pipeline"],
+        _artifacts["clf"],
+        _artifacts["reg"],
+        _artifacts["encoder"],
+    )
+    for result in results:
         result["model_version"] = model_version
         result["low_confidence"] = result["confidence"] < _CONFIDENCE_THRESHOLD
         _fault_counter.labels(endpoint="/predict/batch", fault_type=result["fault_type"]).inc()
@@ -557,7 +688,13 @@ def _match_response_figures(
         return []
     from src.rag.figures import match_figures
 
-    return match_figures(query, section_titles, index, store=_artifacts.get("figures_store"))
+    return match_figures(
+        query,
+        section_titles,
+        index,
+        store=_artifacts.get("figures_store"),
+        limit=_settings.figures_max,
+    )
 
 
 @app.post("/diagnose", response_model=DiagnosisResult, tags=["diagnosis"])
@@ -565,13 +702,17 @@ def _match_response_figures(
 def diagnose_endpoint(
     request: Request,
     background_tasks: BackgroundTasks,
-    body: FeatureVector = Body(...),
+    body: FeatureInput = Body(...),
     current_user: dict = Depends(get_current_user),
 ) -> DiagnosisResult:
-    """Full predict→fix loop via LangGraph supervisor: fault prediction + RAG repair guidance."""
+    """Full predict→fix loop via LangGraph supervisor: fault prediction + RAG repair guidance.
+
+    `features` may be the array of {N_FEATURES} values or a free-form string of
+    them (e.g. '1, 2, 3'); strings are normalized first (see _resolve_features).
+    """
     t0 = time.perf_counter()
-    raw_row = np.array(body.features, dtype=np.float32)
     _rid = getattr(request.state, "request_id", None)
+    raw_row = np.array(_resolve_features(body, _rid), dtype=np.float32)
     try:
         result = run_diagnosis(raw_row, artifacts=_artifacts)
     except EnvironmentError as exc:
@@ -761,6 +902,106 @@ def agent_ask_endpoint(
     return AgentAskResponse(**result)
 
 
+# ── Unified assistant endpoint (routing + orchestration) ──────────────────────
+
+
+@app.post("/assistant", response_model=AssistantResponse, tags=["assistant"])
+@_limiter.limit("20/minute")
+def assistant_endpoint(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    body: AssistantRequest = Body(...),
+    current_user: dict = Depends(get_current_user),
+) -> AssistantResponse:
+    """One entry point that routes free-text input to the right pipeline.
+
+    Deterministic routing decides whether the input is sensor data (→ ML: classify
+    fault + predict severity, answered by severity band) or a troubleshooting
+    question (→ RAG over the Perkins manual, falling back to Claude web search when
+    the manual doesn't cover it). The sensor path runs the same observability and
+    HIGH-urgency alerting side-effects as /diagnose. Returns a structured markdown
+    answer with a 'Sources Used:' section. See src/integration/router.run_assistant.
+    """
+    from src.integration.router import run_assistant
+
+    t0 = time.perf_counter()
+    _rid = getattr(request.state, "request_id", None)
+    try:
+        result = run_assistant(body.input, _artifacts)
+    except FeatureParseError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except EnvironmentError as exc:
+        logger.error("/assistant LLM configuration error rid=%s: %s", _rid, exc)
+        raise HTTPException(
+            status_code=503, detail="LLM service is not configured. Contact an administrator."
+        )
+    except RuntimeError as exc:
+        logger.error("/assistant LLM service error rid=%s: %s", _rid, exc)
+        raise HTTPException(
+            status_code=502, detail="The assistant is temporarily unavailable. Please retry."
+        )
+    except ValueError as exc:
+        # e.g. a strict-guardrail failure during generation.
+        logger.error("/assistant generation error rid=%s: %s", _rid, exc)
+        raise HTTPException(
+            status_code=500, detail="Could not complete the request for the supplied input."
+        )
+
+    # Sensor-data path: run the same metrics / uncertain-queue / HIGH-urgency alert
+    # side-effects /diagnose uses, so /assistant is not a blind spot for alerting.
+    if result["path"] == "sensor_data":
+        vi = _artifacts.get("version_info", {})
+        model_version = f"{vi.get('model_name', '?')}:{vi.get('clf_hash', '?')}"
+        low_confidence = result["confidence"] < _CONFIDENCE_THRESHOLD
+        _fault_counter.labels(endpoint="/assistant", fault_type=result["fault_type"]).inc()
+        side_effect_result = {
+            "fault_type": result["fault_type"],
+            "confidence": result["confidence"],
+            "severity": result["severity"],
+            "urgency": result["urgency"],
+            "repair_summary": result.get("repair_summary", ""),
+            "sources": result["sources"],
+            "model_version": model_version,
+            "low_confidence": low_confidence,
+            "request_id": _rid,
+        }
+        _maybe_queue_uncertain(_rid, np.array(result["raw_row"], dtype=np.float32), side_effect_result)
+        if result["urgency"] == "HIGH":
+            background_tasks.add_task(
+                send_high_urgency_alert, dict(side_effect_result), dict(current_user)
+            )
+
+    _append_audit(
+        {
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "endpoint": "/assistant",
+            "user_id": current_user["user_id"],
+            "username": current_user["username"],
+            "role": current_user["role"],
+            "input": body.input[:200],
+            "path": result["path"],
+            "fault_type": result.get("fault_type"),
+            "severity": result.get("severity"),
+            "urgency": result.get("urgency"),
+            "used_web_search": result["used_web_search"],
+            "sources": result["sources"],
+            "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+        },
+        request_id=_rid,
+    )
+    # Build from named fields so internal keys (raw_row, confidence) never leak.
+    return AssistantResponse(
+        path=result["path"],
+        answer=result["answer"],
+        sources=result["sources"],
+        fault_type=result.get("fault_type"),
+        severity=result.get("severity"),
+        severity_band=result.get("severity_band"),
+        urgency=result.get("urgency"),
+        used_web_search=result["used_web_search"],
+    )
+
+
 # ── Voice I/O endpoints (speech-to-text + text-to-speech) ─────────────────────
 
 
@@ -786,7 +1027,11 @@ async def voice_transcribe(
 
     data = await _read_upload(audio)
     try:
-        text = transcribe_audio(data, filename=audio.filename or "audio.wav")
+        # Offload the blocking Whisper call to a worker thread so it never stalls
+        # the event loop (and with it every other in-flight request) — audit C-3.
+        text = await anyio.to_thread.run_sync(
+            transcribe_audio, data, audio.filename or "audio.wav"
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except EnvironmentError as exc:
@@ -846,12 +1091,16 @@ async def voice_ask(
     the answer down.
     """
     import base64
+    import functools
 
     from src.api.audio import synthesize_speech, transcribe_audio
 
     data = await _read_upload(audio)
     try:
-        question = transcribe_audio(data, filename=audio.filename or "audio.wav")
+        # Offload the blocking Whisper call off the event loop — audit C-3.
+        question = await anyio.to_thread.run_sync(
+            transcribe_audio, data, audio.filename or "audio.wav"
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except EnvironmentError as exc:
@@ -865,12 +1114,19 @@ async def voice_ask(
             status_code=502, detail="Transcription is temporarily unavailable. Please retry."
         )
 
-    result = _answer_question(question, request, current_user, endpoint="/voice/ask")
+    # _answer_question runs a blocking Chroma query + LLM call; offload it too. It
+    # has a keyword-only `endpoint`, so bind every argument with partial first
+    # (anyio.to_thread.run_sync passes positional args only).
+    result = await anyio.to_thread.run_sync(
+        functools.partial(
+            _answer_question, question, request, current_user, endpoint="/voice/ask"
+        )
+    )
 
     audio_b64: str | None = None
     if speak:
         try:
-            spoken = synthesize_speech(result["answer"])
+            spoken = await anyio.to_thread.run_sync(synthesize_speech, result["answer"])
             audio_b64 = base64.b64encode(spoken).decode("ascii")
         except Exception as exc:  # noqa: BLE001 — TTS is best-effort, never fatal
             logger.warning("/voice/ask TTS failed (returning text only): %s", exc)
@@ -959,17 +1215,24 @@ def submit_feedback(
 @_limiter.limit("10/minute")
 def diagnose_stream_endpoint(
     request: Request,
-    body: FeatureVector = Body(...),
+    body: FeatureInput = Body(...),
     current_user: dict = Depends(get_current_user),
 ) -> StreamingResponse:
     """Full predict→fix loop with Server-Sent Events streaming of the repair summary.
 
+    `features` may be the array of values or a free-form string of them.
+
     Yields three event types:
       1. data: {"fault_type": ..., "urgency": ..., "severity": ...}  ← immediately
       2. data: {"token": "..."}                                       ← repair text chunks
-      3. data: {"sources": [...], "done": true}                      ← final event
+      3. data: {"sources": [...], "guardrail": {...}, "done": true}  ← final event
+
+    The final event carries the guardrail verdict ({"passed", "issues"}) from
+    validating the fully-streamed summary against the same checks /diagnose runs;
+    under GUARDRAILS_STRICT a failed verdict adds a "warning" string.
     """
-    raw_row = np.array(body.features, dtype=np.float32)
+    rid = getattr(request.state, "request_id", None)
+    raw_row = np.array(_resolve_features(body, rid), dtype=np.float32)
 
     # Run ML synchronously first (fast) so we can emit fault+urgency immediately
     ml_result = predict_fault(
@@ -1013,34 +1276,19 @@ def diagnose_stream_endpoint(
             yield f"data: {json.dumps({'sources': [], 'done': True})}\n\n"
             return
 
-        import anthropic
+        # Stream through the shared generator so the SSE path gets the SAME prompt
+        # caching, provider fallback, client timeout/retries, and post-stream
+        # guardrail verdict as /diagnose — instead of a divergent inline call
+        # (audit C-2). The final event carries {"sources", "guardrail", "done"}.
+        from src.rag.generate import stream_repair_summary
 
-        from src.rag.generate import _DEFAULT_MODEL, build_repair_prompt
-
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
-        if not api_key:
-            yield f"data: {json.dumps({'token': '[ANTHROPIC_API_KEY not set]'})}\n\n"
-            yield f"data: {json.dumps({'sources': [], 'done': True})}\n\n"
-            return
-
-        client = anthropic.Anthropic(api_key=api_key)
-        model = os.environ.get("CLAUDE_MODEL", _DEFAULT_MODEL)
-        prompt = build_repair_prompt(fault_type, severity, chunks)
         try:
-            with client.messages.stream(
-                model=model,
-                max_tokens=1024,
-                messages=[{"role": "user", "content": prompt}],
-            ) as stream:
-                for text_chunk in stream.text_stream:
-                    yield f"data: {json.dumps({'token': text_chunk})}\n\n"
-        except Exception as exc:
-            # Log the detail; send the client only a generic message (audit M-1).
-            logger.error("Diagnose-stream LLM error: %s", exc)
+            for event in stream_repair_summary(fault_type, severity, chunks):
+                yield f"data: {json.dumps(event)}\n\n"
+        except Exception as exc:  # noqa: BLE001 — log detail, send the client a generic message
+            logger.error("Diagnose-stream LLM error rid=%s: %s", rid, exc)
             yield f"data: {json.dumps({'token': '[The repair assistant is temporarily unavailable.]'})}\n\n"
-
-        sources = sorted({c.get("section_title", "Unknown") for c in chunks})
-        yield f"data: {json.dumps({'sources': sources, 'done': True})}\n\n"
+            yield f"data: {json.dumps({'sources': [], 'done': True})}\n\n"
 
     return StreamingResponse(_event_stream(), media_type="text/event-stream")
 
@@ -1049,17 +1297,15 @@ def diagnose_stream_endpoint(
 
 
 def _run_diagnosis_job(job_id: str, raw_row: np.ndarray, artifacts: dict) -> None:
-    """Background worker: runs full diagnosis and stores result in _job_store."""
+    """Background worker: runs full diagnosis and persists the result (shared store)."""
     try:
         result = run_diagnosis(raw_row, artifacts=artifacts)
         vi = artifacts.get("version_info", {})
         result["model_version"] = f"{vi.get('model_name', '?')}:{vi.get('clf_hash', '?')}"
         result["low_confidence"] = result["confidence"] < _CONFIDENCE_THRESHOLD
-        _job_store[job_id]["status"] = "done"
-        _job_store[job_id]["result"] = result
+        set_job_result(job_id, result)
     except Exception as exc:
-        _job_store[job_id]["status"] = "error"
-        _job_store[job_id]["error"] = str(exc)
+        set_job_error(job_id, str(exc))
 
 
 @app.post("/diagnose/async", response_model=AsyncJobResponse, status_code=202, tags=["diagnosis"])
@@ -1067,15 +1313,18 @@ def _run_diagnosis_job(job_id: str, raw_row: np.ndarray, artifacts: dict) -> Non
 def diagnose_async_endpoint(
     request: Request,
     background_tasks: BackgroundTasks,
-    body: FeatureVector = Body(...),
+    body: FeatureInput = Body(...),
     current_user: dict = Depends(get_current_user),
 ) -> AsyncJobResponse:
-    """Submit a diagnosis job; returns immediately with a job_id. Poll /diagnose/jobs/{job_id} for the result."""
+    """Submit a diagnosis job; returns immediately with a job_id. Poll /diagnose/jobs/{job_id} for the result.
+
+    `features` may be the array of values or a free-form string of them.
+    """
     job_id = str(uuid.uuid4())
-    raw_row = np.array(body.features, dtype=np.float32)
-    _job_store[job_id] = {"status": "pending", "result": None, "error": None}
-    if len(_job_store) > _JOB_STORE_MAX:
-        _job_store.popitem(last=False)
+    rid = getattr(request.state, "request_id", None)
+    raw_row = np.array(_resolve_features(body, rid), dtype=np.float32)
+    create_job(job_id)
+    prune_jobs(_JOB_STORE_MAX)
     background_tasks.add_task(_run_diagnosis_job, job_id, raw_row, dict(_artifacts))
     return AsyncJobResponse(job_id=job_id, status="pending")
 
@@ -1086,7 +1335,7 @@ def get_diagnosis_job(
     current_user: dict = Depends(get_current_user),
 ) -> JobStatusResponse:
     """Poll the status of an async diagnosis job."""
-    job = _job_store.get(job_id)
+    job = get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found (may have expired)")
     result_data = job.get("result")
@@ -1101,6 +1350,52 @@ def get_diagnosis_job(
 # ── Explainability endpoint ───────────────────────────────────────────────────
 
 
+# Cache the SHAP TreeExplainer: constructing it is non-trivial and the classifier
+# is stable for the process lifetime (a model swap requires a restart). Keyed on the
+# clf object identity (`is`) — not id() — so a reloaded/different clf rebuilds and
+# there is no id-reuse-after-GC hazard. Built lazily on the first /explain call.
+_shap_explainer = None
+_shap_explainer_clf = None
+
+
+def _get_shap_explainer(clf):
+    """Return a cached shap.TreeExplainer for clf, building it once per classifier."""
+    global _shap_explainer, _shap_explainer_clf
+    import shap
+
+    if _shap_explainer is None or _shap_explainer_clf is not clf:
+        _shap_explainer = shap.TreeExplainer(clf)
+        _shap_explainer_clf = clf
+    return _shap_explainer
+
+
+def _winning_class_shap(shap_values, pred_class: int, n_features: int) -> np.ndarray:
+    """Extract the predicted class's per-feature SHAP vector across SHAP output shapes.
+
+    shap.TreeExplainer returns different layouts depending on the SHAP/XGBoost
+    version: a list of per-class (n_samples, n_features) arrays (older API), a 3-D
+    ndarray (modern multiclass, e.g. (n_samples, n_features, n_classes)), or a 2-D
+    (n_samples, n_features) array (binary/single-output). The features axis is
+    located by matching `n_features` so the class axis is never confused with the
+    sample axis (the previous code assumed (n_classes, n_samples, n_features) and
+    indexed the size-1 sample axis with a class index → IndexError).
+    """
+    if isinstance(shap_values, list):
+        return np.asarray(shap_values[pred_class])[0]
+    arr = np.asarray(shap_values)
+    if arr.ndim == 1:
+        return arr
+    if arr.ndim == 2:  # (n_samples, n_features)
+        return arr[0]
+    # 3-D: disambiguate the features axis by its length.
+    if arr.shape[1] == n_features:  # (n_samples, n_features, n_classes)
+        return arr[0, :, pred_class]
+    if arr.shape[-1] == n_features:  # (n_samples, n_classes, n_features)
+        return arr[0, pred_class, :]
+    # Fallback: legacy (n_classes, n_samples, n_features) layout.
+    return arr[pred_class][0]
+
+
 @app.get("/predict/{request_id}/explain", tags=["diagnosis"])
 def explain_prediction(
     request_id: str,
@@ -1108,41 +1403,47 @@ def explain_prediction(
     current_user: dict = Depends(get_current_user),
 ) -> dict:
     """Return top-k SHAP feature contributions for a cached prediction. Requires shap package."""
-    raw_row = _explain_cache.get(request_id)
-    if raw_row is None:
+    cached_row = get_explain_row(request_id)
+    if cached_row is None:
         raise HTTPException(
             status_code=404,
             detail=f"No cached prediction for request_id '{request_id}'. Cache holds the last {_EXPLAIN_CACHE_MAX} predictions.",
         )
     try:
-        import shap
+        import shap  # noqa: F401 — import gate: yields a clean 501 if SHAP isn't installed
     except ImportError:
         raise HTTPException(
             status_code=501, detail="shap package not installed. Run: pip install shap"
         )
 
-    from src.data.constants import FEATURE_NAMES
+    from src.data.constants import FEATURE_NAMES_REDUCED
 
+    raw_row = np.array(cached_row, dtype=np.float32)
     row_2d = raw_row.reshape(1, -1)
-    row_transformed = _artifacts["pipeline"].transform(row_2d)
-    clf = _artifacts["clf"]
-    explainer = shap.TreeExplainer(clf)
-    shap_values = explainer.shap_values(row_transformed)
-    # shap_values shape: (n_classes, n_samples, n_features) for XGBoost multi-class
-    # Use the winning class's SHAP values
-    import numpy as _np
+    try:
+        row_transformed = _artifacts["pipeline"].transform(row_2d)
+        clf = _artifacts["clf"]
+        pred_class = int(np.argmax(clf.predict_proba(row_transformed)[0]))
+        explainer = _get_shap_explainer(clf)
+        class_shap = _winning_class_shap(
+            explainer.shap_values(row_transformed), pred_class, row_transformed.shape[1]
+        )
+    except Exception as exc:  # noqa: BLE001 — surface a clean 500, not a raw stacktrace
+        logger.error("SHAP explanation failed for rid=%s: %s", request_id, exc)
+        raise HTTPException(status_code=500, detail="Could not compute the SHAP explanation.")
 
-    pred_class = int(_np.argmax(clf.predict_proba(row_transformed)[0]))
-    if isinstance(shap_values, list):
-        class_shap = _np.array(shap_values[pred_class])[0]
-    else:
-        class_shap = shap_values[0] if shap_values.ndim == 2 else shap_values[pred_class][0]
-
+    # SHAP runs on the pipeline-TRANSFORMED row (the constant F_k block is already
+    # dropped), so label with the reduced names — not FEATURE_NAMES[:n], which would
+    # take the first n raw columns (including the dropped F_k) and mislabel everything
+    # past the pressure stats. Fall back to positional names if the count diverges
+    # (e.g. PCA is enabled, where original feature names no longer apply).
     n_features = len(class_shap)
     names = (
-        FEATURE_NAMES[:n_features] if FEATURE_NAMES else [f"feature_{i}" for i in range(n_features)]
+        FEATURE_NAMES_REDUCED
+        if len(FEATURE_NAMES_REDUCED) == n_features
+        else [f"feature_{i}" for i in range(n_features)]
     )
-    top_indices = _np.argsort(_np.abs(class_shap))[::-1][:top_k]
+    top_indices = np.argsort(np.abs(class_shap))[::-1][:top_k]
     contributions = [
         {
             "feature_index": int(i),

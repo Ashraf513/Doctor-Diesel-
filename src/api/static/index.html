@@ -8,21 +8,24 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg: #0f1117;
-      --surface: #1a1d27;
-      --surface2: #22263a;
-      --border: #2e3348;
-      --accent: #4f8ef7;
-      --accent-dim: #1e3a6e;
-      --purple: #7c3aed;
-      --text: #e2e8f0;
+      /* Industrial Amber / Graphite — heavy-equipment diagnostic console.
+         Amber is the action/brand color; warnings use a distinct gold so
+         "Intake / Medium urgency" never blends into amber buttons. */
+      --bg: #0d0f12;
+      --surface: #16191f;
+      --surface2: #20242c;
+      --border: #2a2f38;
+      --accent: #f59e0b;
+      --accent-dim: #3a2a0a;
+      --purple: #b45309;      /* gradient end (burnt amber) — name kept for compat */
+      --text: #e7eaf0;
       --text-dim: #8892a4;
-      --green: #22c55e;
-      --amber: #f59e0b;
+      --green: #34d399;
+      --amber: #fbbf24;       /* semantic warning gold, distinct from --accent */
       --red: #ef4444;
       --gray: #6b7280;
-      --bot-bubble: #1e2235;
-      --user-bubble: #1e3a6e;
+      --bot-bubble: #181b21;
+      --user-bubble: #3a2a0a;
     }
 
     html { scroll-behavior: smooth; scroll-padding-top: 76px; }
@@ -47,7 +50,7 @@
     }
     ::-webkit-scrollbar-thumb:hover { background: #3a4160; }
 
-    ::selection { background: rgba(79,142,247,0.32); color: #fff; }
+    ::selection { background: rgba(245,158,11,0.32); color: #fff; }
 
     /* A single, consistent keyboard-focus ring across every interactive element.
        Mouse clicks don't trigger :focus-visible, so this stays invisible for
@@ -70,7 +73,7 @@
       align-items: center;
       padding: 0 40px;
       height: 60px;
-      background: rgba(15, 17, 23, 0.88);
+      background: rgba(13, 15, 18, 0.88);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid rgba(46, 51, 72, 0.6);
@@ -87,7 +90,7 @@
     }
     .nav-logo-icon {
       width: 30px; height: 30px;
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(135deg, #f59e0b, #b45309);
       border-radius: 8px;
       display: flex; align-items: center; justify-content: center;
       font-size: 15px;
@@ -108,12 +111,12 @@
     }
     .nav-links a:hover { color: var(--text); background: var(--surface); }
     .nav-cta {
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed) !important;
+      background: linear-gradient(135deg, #f59e0b, #b45309) !important;
       color: #fff !important;
       font-weight: 600;
       margin-left: 6px;
     }
-    .nav-cta:hover { opacity: 0.88; background: linear-gradient(135deg, #4f8ef7, #7c3aed) !important; }
+    .nav-cta:hover { opacity: 0.88; background: linear-gradient(135deg, #f59e0b, #b45309) !important; }
 
     /* Active section highlight (scrollspy) */
     .nav-links a.active:not(.nav-cta) { color: var(--text); background: var(--surface); }
@@ -193,8 +196,8 @@
       position: absolute;
       inset: 0;
       background:
-        radial-gradient(ellipse 65% 65% at 25% 55%, rgba(79,142,247,0.11) 0%, transparent 70%),
-        radial-gradient(ellipse 55% 60% at 78% 38%, rgba(124,58,237,0.09) 0%, transparent 70%);
+        radial-gradient(ellipse 65% 65% at 25% 55%, rgba(245,158,11,0.11) 0%, transparent 70%),
+        radial-gradient(ellipse 55% 60% at 78% 38%, rgba(180,83,9,0.09) 0%, transparent 70%);
       pointer-events: none;
     }
     #hero::after {
@@ -230,8 +233,8 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(79,142,247,0.10);
-      border: 1px solid rgba(79,142,247,0.28);
+      background: rgba(245,158,11,0.10);
+      border: 1px solid rgba(245,158,11,0.28);
       border-radius: 20px;
       padding: 5px 16px;
       font-size: 11px;
@@ -253,7 +256,7 @@
       font-weight: 900;
       line-height: 1.0;
       letter-spacing: -0.03em;
-      background: linear-gradient(135deg, #e2e8f0 0%, #a5b4fc 50%, #4f8ef7 100%);
+      background: linear-gradient(135deg, #fef3c7 0%, #fcd34d 50%, #f59e0b 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -292,11 +295,11 @@
       transition: all 0.2s;
     }
     .btn-cta.primary {
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(135deg, #f59e0b, #b45309);
       color: #fff;
-      box-shadow: 0 4px 22px rgba(79,142,247,0.32);
+      box-shadow: 0 4px 22px rgba(245,158,11,0.32);
     }
-    .btn-cta.primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(79,142,247,0.45); }
+    .btn-cta.primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(245,158,11,0.45); }
     .btn-cta.secondary {
       background: var(--surface);
       color: var(--text);
@@ -316,7 +319,7 @@
       font-size: 30px;
       font-weight: 900;
       letter-spacing: -0.02em;
-      background: linear-gradient(135deg, #4f8ef7, #a5b4fc);
+      background: linear-gradient(135deg, #f59e0b, #fcd34d);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -377,7 +380,7 @@
       position: absolute;
       top: 0; left: 0; right: 0;
       height: 2px;
-      background: linear-gradient(90deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(90deg, #f59e0b, #b45309);
     }
     .pipeline-num {
       font-size: 10px;
@@ -414,7 +417,7 @@
     }
     .mv-green  { color: var(--green); }
     .mv-blue   { color: var(--accent); }
-    .mv-purple { color: #a5b4fc; }
+    .mv-purple { color: #fcd34d; }
     .mv-amber  { color: var(--amber); }
     .metric-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
     .metric-sub  { font-size: 12px; color: var(--text-dim); }
@@ -471,7 +474,7 @@
     .rag-demo-source {
       margin-top: 9px;
       padding: 3px 9px;
-      background: rgba(79,142,247,0.10);
+      background: rgba(245,158,11,0.10);
       border-radius: 4px;
       font-size: 10px;
       color: var(--accent);
@@ -486,21 +489,84 @@
     }
     .diagnose-header { margin-bottom: 40px; }
 
-    /* Chatbot card */
+    /* ── Assistant workspace ──
+       The chatbot is its own full-screen "page": hidden until launched, then a
+       fixed overlay that takes the whole viewport (above the nav, z-index 200).
+       The landing page stays mounted underneath — no second document, so the
+       JWT session and all in-memory state survive opening/closing the workspace. */
     #chatbot-card {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: var(--bg);
+      flex-direction: column;
+      overflow: hidden;
+    }
+    body.app-open { overflow: hidden; }
+    body.app-open #chatbot-card {
+      display: flex;
+      animation: appIn 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    @keyframes appIn {
+      from { opacity: 0; transform: scale(0.985); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* Launch panel — what the diagnose section shows while the workspace is
+       closed. Clicking it opens the #chatbot-card overlay. */
+    .diagnose-launch {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 20px;
-      overflow: hidden;
-      height: 640px;
+      padding: 56px 32px;
+      text-align: center;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.45);
       display: flex;
       flex-direction: column;
-      box-shadow: 0 28px 70px rgba(0,0,0,0.55);
+      align-items: center;
+      gap: 16px;
     }
+    .diagnose-launch-icon {
+      width: 64px; height: 64px;
+      background: linear-gradient(135deg, #f59e0b, #b45309);
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px;
+      box-shadow: 0 8px 28px rgba(245,158,11,0.32);
+    }
+    .diagnose-launch h3 { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+    .diagnose-launch p  { color: var(--text-dim); max-width: 460px; }
+    .diagnose-launch .btn-cta { margin-top: 6px; }
+    .diagnose-launch-note { font-size: 12px; color: var(--text-dim); }
+
+    /* Back-to-overview controls inside the workspace */
+    .chat-back {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-dim);
+      width: 30px; height: 30px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; line-height: 1;
+      cursor: pointer; flex-shrink: 0;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .chat-back:hover { color: var(--text); border-color: var(--accent); }
+    .login-back {
+      position: absolute; top: 18px; left: 18px;
+      background: none; border: none;
+      color: var(--text-dim); font-size: 13px; font-weight: 600;
+      cursor: pointer; padding: 6px 4px;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: color 0.15s;
+    }
+    .login-back:hover { color: var(--text); }
 
     /* Login view */
     #login-view {
       flex: 1;
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -517,7 +583,7 @@
     }
     .login-logo-wrap {
       width: 52px; height: 52px;
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(135deg, #f59e0b, #b45309);
       border-radius: 14px;
       display: flex; align-items: center; justify-content: center;
       font-size: 26px;
@@ -564,7 +630,7 @@
       text-align: center; min-height: 16px;
     }
     .btn-login {
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(135deg, #f59e0b, #b45309);
       color: #fff; border: none; border-radius: 8px;
       padding: 12px; font-size: 14px; font-weight: 600;
       cursor: pointer; width: 100%;
@@ -598,7 +664,7 @@
       transition: background 0.15s, color 0.15s;
     }
     .auth-tab.active {
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(135deg, #f59e0b, #b45309);
       color: #fff;
     }
     .auth-panel { display: none; flex-direction: column; gap: 18px; }
@@ -624,7 +690,7 @@
     }
     .chat-logo {
       width: 32px; height: 32px;
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(135deg, #f59e0b, #b45309);
       border-radius: 8px;
       display: flex; align-items: center; justify-content: center;
       font-size: 16px;
@@ -735,8 +801,8 @@
       transition: background 0.15s, border-color 0.15s;
     }
     .btn:hover { background: var(--accent-dim); border-color: var(--accent); }
-    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-    .btn.primary:hover { background: #3b7de8; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1205; font-weight: 700; }
+    .btn.primary:hover { background: #fcd34d; border-color: #fcd34d; }
     .btn:disabled { opacity: 0.4; cursor: not-allowed; }
     /* Fault-class preset buttons */
     .btn.preset { font-weight: 600; }
@@ -765,6 +831,29 @@
     .input-area textarea:focus { outline: none; border-color: var(--accent); }
     .hint { font-size: 11px; color: var(--text-dim); }
     #file-input { display: none; }
+
+    /* Structured 60-field sensor entry (the "Fill Form" path) */
+    .feat-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .feat-counter { font-size: 11px; color: var(--text-dim); margin-left: auto; }
+    .feat-counter.ok { color: var(--green); }
+    .feat-grid {
+      display: flex; flex-direction: column; gap: 14px;
+      max-height: 46vh; overflow-y: auto; padding: 4px 2px 2px;
+    }
+    .feat-group-title {
+      font-size: 11px; font-weight: 600; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;
+    }
+    .feat-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 8px; }
+    .feat-cell { display: flex; flex-direction: column; gap: 3px; }
+    .feat-cell > span { font-size: 10px; color: var(--text-dim); }
+    .feat-cell input {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 7px; color: var(--text); font-family: monospace;
+      font-size: 12px; padding: 6px 7px; outline: none;
+    }
+    .feat-cell input:focus { border-color: var(--accent); }
+    .feat-cell input.invalid { border-color: var(--red); background: rgba(239, 68, 68, 0.08); }
 
     #input-bar {
       display: flex;
@@ -797,7 +886,7 @@
     #user-input::placeholder { color: var(--text-dim); }
 
     #send-btn {
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(135deg, #f59e0b, #b45309);
       border: none;
       border-radius: 9px;
       color: #fff;
@@ -815,6 +904,8 @@
     /* Result cards */
     .result-card { display: flex; flex-direction: column; gap: 11px; }
     .result-row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+    /* Export / next-step buttons under a diagnosis result */
+    .result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
     .fault-badge {
       padding: 3px 10px; border-radius: 16px;
@@ -825,7 +916,7 @@
     .fault-Intake      { background: #451a03; color: var(--amber); }
     .fault-Fuel        { background: #3b1500; color: #fb923c; }
     .fault-Compression { background: #450a0a; color: var(--red); }
-    .fault-Unknown     { background: #1e2235; color: var(--text-dim); }
+    .fault-Unknown     { background: #181b21; color: var(--text-dim); }
 
     .urgency-chip {
       padding: 2px 9px; border-radius: 16px;
@@ -917,7 +1008,7 @@
     .footer-brand { display: flex; align-items: center; gap: 10px; }
     .footer-brand-icon {
       width: 26px; height: 26px;
-      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      background: linear-gradient(135deg, #f59e0b, #b45309);
       border-radius: 7px;
       display: flex; align-items: center; justify-content: center;
       font-size: 13px;
@@ -948,7 +1039,7 @@
         gap: 4px;
         margin-left: 0;
         padding: 12px 18px 18px;
-        background: rgba(15, 17, 23, 0.97);
+        background: rgba(13, 15, 18, 0.97);
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
         border-bottom: 1px solid var(--border);
@@ -967,7 +1058,7 @@
       .pipeline-arrow { display: none; }
       .rag-highlight { grid-template-columns: 1fr; padding: 26px 22px; gap: 24px; }
       .stats-strip { gap: 28px 36px; margin-top: 44px; }
-      #chatbot-card { height: min(640px, 78vh); min-height: 480px; }
+      .diagnose-launch { padding: 44px 22px; }
       .sensor-grid { grid-template-columns: repeat(4, 1fr); }
       #page-footer { padding: 24px 20px; flex-direction: column; align-items: flex-start; }
     }
@@ -1020,7 +1111,7 @@
     <a href="#about">About</a>
     <a href="#diagnose">How It Works</a>
     <a href="/static/eval_report.html" target="_blank" rel="noopener">Eval Report</a>
-    <a href="#diagnose" class="nav-cta">Launch Diagnosis →</a>
+    <a href="#app" class="nav-cta">Launch Diagnosis →</a>
     <div class="nav-auth" id="nav-auth">
       <!-- Rendered by updateNavAuth(): a Sign In button when logged out,
            or a username + role pill with Sign Out when authenticated. -->
@@ -1038,7 +1129,7 @@
       Predict fault type and severity from 84 acoustic sensor readings, then retrieve the exact OEM repair procedure from the Perkins 1104E/1106E service manual — end-to-end, automatically.
     </p>
     <div class="hero-cta-group">
-      <a href="#diagnose" class="btn-cta primary">⚡ Launch Diagnosis</a>
+      <a href="#app" class="btn-cta primary">⚡ Launch Diagnosis</a>
       <a href="#about" class="btn-cta secondary">Learn More ↓</a>
     </div>
 
@@ -1151,10 +1242,21 @@
       <p class="section-desc">Sign in and paste 84 sensor values to run a full AI diagnosis, or use a built-in sample to see the system in action.</p>
     </div>
 
+    <!-- Launch panel — shown while the workspace is closed. The button opens the
+         full-screen assistant overlay (#chatbot-card) via the #app hash route. -->
+    <div class="diagnose-launch">
+      <div class="diagnose-launch-icon">⚙️</div>
+      <h3>Diesel PdM Assistant</h3>
+      <p>Sign in, then paste 84 sensor values or ask a question. The assistant runs the full ML&nbsp;+&nbsp;RAG diagnosis in a focused full-screen workspace.</p>
+      <a href="#app" class="btn-cta primary">⚡ Launch Assistant →</a>
+      <div class="diagnose-launch-note">Opens a full-screen workspace · press Esc or “Back to overview” to return.</div>
+    </div>
+
     <div id="chatbot-card">
 
       <!-- Login view (shown before authentication) -->
       <div id="login-view">
+        <button type="button" class="login-back" onclick="closeApp()" aria-label="Back to overview">‹ Back to overview</button>
         <div class="login-card-inner">
           <div class="login-logo-wrap">⚙️</div>
           <div class="login-title-wrap">
@@ -1206,9 +1308,16 @@
                 <button type="button" class="pw-toggle" aria-label="Show password" onclick="togglePw('reg-confirm', this)">👁</button>
               </div>
             </div>
+            <div class="form-group">
+              <label for="reg-role">Role</label>
+              <select id="reg-role">
+                <option value="operator" selected>Operator</option>
+                <option value="engineer">Engineer</option>
+              </select>
+            </div>
             <div id="reg-error"></div>
             <button class="btn-login" id="reg-btn" onclick="doRegister()">Create Account</button>
-            <div class="login-hint">New accounts are created as Operator. Contact a manager for elevated access.</div>
+            <div class="login-hint">Choose Operator or Engineer. Manager access is granted by an existing manager.</div>
           </div>
 
         </div>
@@ -1217,6 +1326,7 @@
       <!-- Chat view (shown after authentication) -->
       <div id="chat-view" class="hidden">
         <div class="chat-header">
+          <button type="button" class="chat-back" onclick="closeApp()" aria-label="Back to overview" title="Back to overview">‹</button>
           <div class="chat-logo">⚙️</div>
           <div class="chat-logo-info">
             <h3>Diesel PdM Assistant</h3>
@@ -1264,7 +1374,13 @@
   <div class="footer-meta">SE Factory · Project 8 · Diesel Predictive Maintenance · Ashraf Bou Hamdan</div>
 </footer>
 
-<input type="file" id="file-input" accept=".csv,.txt" />
+<!-- No `accept` filter: a restrictive extension list makes the OS file dialog
+     hide everything else by default (users couldn't see newly-created files or
+     files with other extensions). handleFileUpload() detects the file kind from
+     its magic bytes / extension / content (CSV, TSV, semicolon/whitespace text,
+     JSON, or Excel) and extracts 84 sensor values — content, not the extension,
+     is the gate. -->
+<input type="file" id="file-input" />
 
 <script>
 // Reference samples — one verified row per fault class (from 0 dB dataset)
@@ -1365,14 +1481,40 @@ function updateNavAuth() {
   }
 }
 
-// Send the visitor to the login panel (used by the nav Sign In control).
-function goToLogin() {
-  document.getElementById('diagnose').scrollIntoView({ behavior: 'smooth' });
-  if (!authToken) {
+// ── Full-screen workspace routing ──────────────────────────────────
+// The assistant lives in a fixed overlay (#chatbot-card) that behaves like its
+// own page. We drive it off the URL hash (#app) so the browser Back button and
+// deep links work — without a second document or any server route, which keeps
+// the in-memory JWT session intact across open/close.
+function applyAppState(open) {
+  document.body.classList.toggle('app-open', open);
+  if (!open) return;
+  closeNav();
+  if (authToken && currentUser) {
+    if (!inputBar.classList.contains('hidden')) userInput.focus();
+  } else {
     switchTab('signin');
-    setTimeout(() => document.getElementById('login-username').focus(), 400);
+    setTimeout(() => document.getElementById('login-username').focus(), 320);
   }
 }
+function openApp() {
+  if (location.hash === '#app') applyAppState(true);
+  else location.hash = 'app';            // → hashchange → applyAppState(true)
+}
+function closeApp() {
+  if (location.hash !== '#app') { applyAppState(false); return; }
+  // Pop the #app entry so we don't grow the history stack; if there's nothing to
+  // go back to (e.g. opened via a deep link), just clear the hash in place.
+  if (window.history.length > 1) window.history.back();
+  else {
+    window.history.replaceState(null, '', location.pathname + location.search);
+    applyAppState(false);
+  }
+}
+window.addEventListener('hashchange', () => applyAppState(location.hash === '#app'));
+
+// Send the visitor to the sign-in screen (used by the nav Sign In control).
+function goToLogin() { openApp(); }
 
 function doLogout() {
   authToken = null;
@@ -1425,6 +1567,7 @@ async function doRegister() {
   const username = document.getElementById('reg-username').value.trim();
   const password = document.getElementById('reg-password').value;
   const confirm  = document.getElementById('reg-confirm').value;
+  const role     = document.getElementById('reg-role').value;
   const errEl    = document.getElementById('reg-error');
   const btn      = document.getElementById('reg-btn');
 
@@ -1453,7 +1596,7 @@ async function doRegister() {
     const resp = await fetch('/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, role }),
     });
     const data = await resp.json();
     if (!resp.ok) {
@@ -1512,11 +1655,20 @@ function handleSend() {
     return;
   }
 
-  if (text.startsWith('[') && text.includes(',')) {
+  // Route raw sensor readings to the ML pipeline, NOT the LLM. This catches a
+  // bracketed JSON array AND loose numbers (comma / space / newline separated,
+  // with or without brackets) — mirroring the backend's deterministic_parse so a
+  // pasted vector is never mistaken for a free-text question and answered
+  // "outside my scope" by the RAG model.
+  const sensorValues = parseLooseFeatures(text);
+  if (sensorValues) {
     addMsg('user', text.length > 60 ? text.slice(0, 60) + '…' : text);
-    const parsed = parseFeatures(text);
-    if (parsed) runDiagnosis(parsed, 'Pasted sensor array');
-    else showReadyActions();
+    if (sensorValues.length === 84) {
+      runDiagnosis(sensorValues, 'Pasted sensor readings');
+    } else {
+      showError(`I read ${sensorValues.length} sensor values, but a diagnosis needs exactly 84. Please paste the full sensor vector.`);
+      showReadyActions();
+    }
     return;
   }
 
@@ -1562,7 +1714,8 @@ function respondToQuestion(lower) {
   if (/\b(help|what can|capabilities|features|what do|how do|how does|get started|use this|instructions)\b/.test(lower)) {
     addMsg('bot',
       'I diagnose diesel engine faults from 84 sensor readings. Here\'s what you can do:\n\n' +
-      '• Click "Use Fault Sample" or "Use Normal Sample" to try built-in demo data\n' +
+      '• Click a sample button (Normal / Intake / Fuel / Compression) to try built-in demo data\n' +
+      '• Click "Fill Form" to type your sensor values into a guided, validated grid\n' +
       '• Click "Paste JSON Array" to paste your own 84-value sensor vector\n' +
       '• Click "Upload CSV Row" to load a row from a CSV file\n' +
       '• Or paste a JSON array directly here: [0.97, 0.98, …]\n\n' +
@@ -1724,6 +1877,7 @@ function showReadyActions() {
   actions.appendChild(makeBtn('🟡 Intake Fault',       'preset preset-intake',       () => runDiagnosis(SAMPLE_INTAKE,      '🟡 Intake Manifold Fault — reference sample')));
   actions.appendChild(makeBtn('🟠 Fuel Fault',         'preset preset-fuel',         () => runDiagnosis(SAMPLE_FUEL,        '🟠 Fuel Injection Fault — reference sample')));
   actions.appendChild(makeBtn('🔴 Compression Fault',  'preset preset-compression',  () => runDiagnosis(SAMPLE_COMPRESSION, '🔴 Compression Fault — reference sample')));
+  actions.appendChild(makeBtn('📝 Fill Form',        '', showStructuredForm));
   actions.appendChild(makeBtn('📋 Paste JSON Array', '', showPasteInput));
   actions.appendChild(makeBtn('📁 Upload CSV Row',   '', triggerUpload));
 
@@ -1763,9 +1917,26 @@ function showPasteInput() {
   const row = document.createElement('div');
   row.style.cssText = 'display:flex;gap:8px;';
   const submit = makeBtn('Diagnose →', 'primary', () => {
-    const parsed = parseFeatures(ta.value);
-    if (!parsed) return;
-    runDiagnosis(parsed, 'Pasted JSON array');
+    const raw = ta.value.trim();
+    if (!raw) { showError('Please paste your 84 sensor values first.'); return; }
+    // Tolerant parsing, matching the main chat box. Try a deterministic client-side
+    // parse first — this already handles extra spaces, commas, brackets, newlines
+    // and semicolons offline with zero risk of altering a value. Only when the
+    // input is genuinely messy (non-numeric tokens, natural language) do we hand
+    // the raw text to the backend, whose normalize_features repairs it via an
+    // Anthropic LLM fallback before passing it to the ML model.
+    const parsed = parseLooseFeatures(raw);
+    if (parsed) {
+      if (parsed.length !== 84) {
+        showError(`I read ${parsed.length} values — a diagnosis needs exactly 84.`);
+        return;
+      }
+      runDiagnosis(parsed, 'Pasted JSON array');
+    } else {
+      // Send the raw string; the backend (deterministic parse → LLM repair) turns
+      // it into 84 numbers, or returns a 422 we surface below.
+      runDiagnosis(raw, 'Pasted sensor data');
+    }
   });
   const cancel = makeBtn('Cancel', '', () => { addMsg('bot', 'Cancelled. Choose an option:'); showReadyActions(); });
   row.appendChild(submit);
@@ -1779,6 +1950,147 @@ function showPasteInput() {
   chat.appendChild(msg);
   scrollBottom();
   ta.focus();
+}
+
+// Structured entry. The model needs 84 values, but positions 12–35 are a fixed
+// calibration ramp the preprocessing pipeline drops anyway (verified constant
+// across every reference sample), so we collect only the 60 informative values
+// and splice the constants back in on submit. This removes malformed-paste errors
+// without making the user type 24 values that are always identical and ignored.
+const CONST_BLOCK = SAMPLE_NORMAL.slice(12, 36);   // the 24 fixed values at positions 12–35
+const FORM_GROUPS = [
+  { title: 'Pressure statistics · 12', prefix: 'M', start: 0,  count: 12 },
+  { title: 'Harmonic amplitudes · 24', prefix: 'A', start: 36, count: 24 },
+  { title: 'Harmonic phases · 24',     prefix: 'P', start: 60, count: 24 },
+];
+const FORM_FIELD_COUNT = FORM_GROUPS.reduce((n, g) => n + g.count, 0);  // 60
+
+// Per-sensor [min, max] observed in the primary 60 dB dataset, indexed by the
+// original 0–83 column position. "Random example" draws a uniform value inside
+// each sensor's own range, so generated rows look like plausible readings instead
+// of one fixed sample. The F_k entries (12–35) are constant and never used here.
+const FEATURE_RANGES = [[0.0002,0.9994],[0.0001,1],[0.0001,0.9995],[0.0002,0.9994],[0.0001,0.9994],[0,0.9993],[0,0.9738],[0.01,1],[0.01,1],[0.0093,0.9991],[0.0099,0.9999],[0.01,1],[0,0],[0.0439,0.0439],[0.0878,0.0878],[0.1317,0.1317],[0.1737,0.1737],[0.2176,0.2176],[0.2615,0.2615],[0.3053,0.3053],[0.3473,0.3473],[0.3912,0.3912],[0.4351,0.4351],[0.479,0.479],[0.521,0.521],[0.5649,0.5649],[0.6088,0.6088],[0.6527,0.6527],[0.6947,0.6947],[0.7385,0.7385],[0.7824,0.7824],[0.8263,0.8263],[0.8683,0.8683],[0.9122,0.9122],[0.9561,0.9561],[1,1],[0.0087,0.087],[0.006,0.1097],[0.05,0.3256],[0,0.2807],[0.1005,0.3628],[0.2333,0.5588],[0.0611,0.2414],[0.0078,0.1759],[0.0197,0.0937],[0.006,0.2297],[0.1282,0.6645],[0.3307,1],[0.0163,0.0619],[0.0021,0.0396],[0.0535,0.1848],[0.006,0.0683],[0.0004,0.0201],[0.0405,0.1558],[0.0081,0.06],[0.005,0.0476],[0.0051,0.0255],[0.0006,0.0127],[0.004,0.0231],[0.0062,0.0436],[0.0497,0.9999],[0.0011,0.8239],[0.1998,0.4942],[0,0.9999],[0,0.3764],[0.3008,0.4014],[0.7055,1],[0.0009,1],[0.0189,0.5466],[0.001,0.7409],[0.6198,1],[0.2356,0.2813],[0.5115,0.7081],[0.1275,0.9997],[0.6583,0.7641],[0.1558,0.9999],[0.6437,1],[0.3578,0.5093],[0.6969,0.9999],[0.279,0.9163],[0.7687,0.9534],[0.3536,0.9998],[0.2067,0.568],[0,0.1963]];
+
+// Uniform random value inside [lo, hi], rounded to 4 decimals to match the data's precision.
+function randInRange([lo, hi]) {
+  return Math.round((lo + Math.random() * (hi - lo)) * 1e4) / 1e4;
+}
+
+function showStructuredForm() {
+  disableLastActions();
+  addMsg('user', '📝 Fill Form', false);
+
+  const msg = document.createElement('div');
+  msg.className = 'msg bot';
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = '🤖';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  const ia = document.createElement('div');
+  ia.className = 'input-area';
+
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.textContent =
+    `Enter the ${FORM_FIELD_COUNT} informative sensor values (normally 0–1). ` +
+    'The 24 fixed calibration values are added automatically.';
+
+  const counter = document.createElement('span');
+  counter.className = 'feat-counter';
+
+  const grid = document.createElement('div');
+  grid.className = 'feat-grid';
+
+  const inputs = [];  // [{ el, oi }] — oi = original 0–83 index this cell maps to
+  for (const g of FORM_GROUPS) {
+    const gt = document.createElement('div');
+    gt.className = 'feat-group-title';
+    gt.textContent = g.title;
+    const cells = document.createElement('div');
+    cells.className = 'feat-cells';
+    for (let n = 0; n < g.count; n++) {
+      const oi = g.start + n;
+      const cell = document.createElement('label');
+      cell.className = 'feat-cell';
+      const lbl = document.createElement('span');
+      lbl.textContent = g.prefix + (n + 1);
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.step = 'any';
+      inp.inputMode = 'decimal';
+      inp.setAttribute('aria-label', `${g.title} value ${n + 1}`);
+      inp.addEventListener('input', () => { inp.classList.remove('invalid'); updateCounter(); });
+      cell.appendChild(lbl);
+      cell.appendChild(inp);
+      cells.appendChild(cell);
+      inputs.push({ el: inp, oi });
+    }
+    grid.appendChild(gt);
+    grid.appendChild(cells);
+  }
+
+  function isValid({ el }) {
+    return el.value.trim() !== '' && Number.isFinite(Number(el.value));
+  }
+  function updateCounter() {
+    const c = inputs.filter(isValid).length;
+    counter.textContent = `${c} / ${FORM_FIELD_COUNT} filled`;
+    counter.classList.toggle('ok', c === FORM_FIELD_COUNT);
+  }
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'feat-toolbar';
+  toolbar.appendChild(makeBtn('🎲 Random example', '', () => {
+    inputs.forEach(({ el, oi }) => { el.value = randInRange(FEATURE_RANGES[oi]); el.classList.remove('invalid'); });
+    updateCounter();
+  }));
+  toolbar.appendChild(makeBtn('Clear', '', () => {
+    inputs.forEach(({ el }) => { el.value = ''; el.classList.remove('invalid'); });
+    updateCounter();
+  }));
+  toolbar.appendChild(counter);
+
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:8px;';
+  const submit = makeBtn('Diagnose →', 'primary', () => {
+    const out = new Array(84);
+    for (let i = 12; i < 36; i++) out[i] = CONST_BLOCK[i - 12];  // splice fixed values back in
+    let bad = 0, firstBad = null;
+    for (const { el, oi } of inputs) {
+      const raw = el.value.trim();
+      const num = Number(raw);
+      if (raw === '' || !Number.isFinite(num)) {
+        el.classList.add('invalid');
+        if (!firstBad) firstBad = el;
+        bad++;
+      } else {
+        el.classList.remove('invalid');
+        out[oi] = num;
+      }
+    }
+    if (bad > 0) {
+      showError(`${bad} of ${FORM_FIELD_COUNT} field${bad === 1 ? '' : 's'} need a valid number — the highlighted cells are empty or not numeric.`);
+      if (firstBad) firstBad.focus();
+      return;
+    }
+    runDiagnosis(out, 'Structured sensor input');
+  });
+  const cancel = makeBtn('Cancel', '', () => { addMsg('bot', 'Cancelled. Choose an option:'); showReadyActions(); });
+  row.appendChild(submit);
+  row.appendChild(cancel);
+
+  ia.appendChild(hint);
+  ia.appendChild(toolbar);
+  ia.appendChild(grid);
+  ia.appendChild(row);
+  bubble.appendChild(ia);
+  msg.appendChild(avatar);
+  msg.appendChild(bubble);
+  chat.appendChild(msg);
+  updateCounter();
+  scrollBottom();
+  if (inputs[0]) inputs[0].el.focus();
 }
 
 function triggerUpload() {
@@ -1811,38 +2123,228 @@ function triggerUpload() {
   fi.click();
 }
 
-function handleFileUpload(e) {
-  const file = e.target.files[0];
-  if (!file) { addMsg('bot', 'No file selected. Choose an option:'); showReadyActions(); return; }
-  const reader = new FileReader();
-  reader.onload = evt => {
-    const lines = evt.target.result.trim().split('\n');
-    let dataLine = lines[0];
-    if (lines.length > 1 && isNaN(parseFloat(lines[0].split(',')[0]))) dataLine = lines[1];
-    const vals = dataLine.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
-    const features = vals.slice(0, 84);
-    if (features.length < 84) {
-      addMsg('bot', `❌ Only found ${features.length} numeric values — need exactly 84. Please check your CSV.`);
-      showReadyActions();
-      return;
-    }
-    runDiagnosis(features, `Uploaded: ${file.name}`);
-  };
-  reader.readAsText(file);
-  e.target.value = '';
+// ── Robust upload pipeline ──────────────────────────────────────────────
+// A user's data file can be a plain CSV, a semicolon/tab/whitespace export, a
+// European CSV (comma as decimal), a JSON array/matrix, an Excel workbook, or a
+// single feature vector laid out one value per line (transposed). The old
+// handler read every file as comma-separated text and demanded exactly 84
+// numbers per line, so anything else failed with "0 numeric values".
+//
+// The new flow is: (1) detect the file *kind* from its magic bytes / extension /
+// content, (2) extract the numeric content with the right reader, (3) reshape
+// into rows of 84 sensor values, then (4) feed each row to the ML diagnosis.
+
+// Coerce one cell (string or number) to a finite number, or null if it isn't one.
+// Tolerates a trailing/leading space and a comma used as the decimal mark.
+function toNum(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  let s = v.trim();
+  if (!s) return null;
+  if (s.indexOf('.') === -1 && s.indexOf(',') !== -1) s = s.replace(',', '.'); // "0,98" → "0.98"
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
 }
 
-function parseFeatures(text) {
-  let arr;
-  try { arr = JSON.parse(text.trim()); } catch {
-    showError('Could not parse JSON. Make sure it\'s a valid array like [0.97, 0.98, ...]');
-    return null;
+// Identify the file kind without trusting the extension alone.
+function detectFileKind(file, buf) {
+  const name = (file.name || '').toLowerCase();
+  const bytes = new Uint8Array(buf.slice(0, 8));
+  const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B;             // PK… → .xlsx (a zip)
+  const isOle = bytes[0] === 0xD0 && bytes[1] === 0xCF;             // D0CF… → legacy .xls
+  if (isOle || name.endsWith('.xls') || name.endsWith('.xlsx') || isZip) return 'excel';
+  const head = new TextDecoder('utf-8').decode(buf.slice(0, 64)).replace(/^﻿/, '').trim();
+  if (name.endsWith('.json') || head.startsWith('[') || head.startsWith('{')) return 'json';
+  return 'text';
+}
+
+// Pick the column delimiter from the first few lines. Structured delimiters
+// (';', tab, '|') win over comma: a purely numeric file that contains one of
+// them uses it as the separator, which means any comma is a decimal mark (as in
+// European CSV exports like "0,98;0,97"). Comma is the fallback, then whitespace.
+function detectDelimiter(text) {
+  const sample = text.split(/\r?\n/).filter(Boolean).slice(0, 5).join('\n');
+  let best = null, bestN = 0;
+  for (const d of [';', '\t', '|']) {
+    const n = sample.split(d).length - 1;
+    if (n > bestN) { best = d; bestN = n; }
   }
-  if (!Array.isArray(arr)) { showError('Input must be a JSON array.'); return null; }
-  if (arr.length !== 84) { showError(`Array has ${arr.length} elements — need exactly 84.`); return null; }
-  const nums = arr.map(Number);
-  if (nums.some(v => !isFinite(v))) { showError('Array contains non-numeric values.'); return null; }
-  return nums;
+  if (best) return best;
+  if (sample.indexOf(',') !== -1) return ',';
+  return /\s+/; // a RegExp signals "split on whitespace"
+}
+
+function delimLabel(delim) {
+  if (delim instanceof RegExp) return 'whitespace-separated text';
+  return { ',': 'CSV', ';': 'semicolon-separated CSV', '\t': 'tab-separated values (TSV)',
+           '|': 'pipe-separated text' }[delim] || 'delimited text';
+}
+
+// Split one line into its numeric cells (non-numeric cells are dropped). When
+// the delimiter is ';' the comma is a decimal mark, so don't also split on it.
+function parseRowNums(line, delim) {
+  const cells = line.split(delim);
+  const out = [];
+  for (const c of cells) {
+    const n = toNum(c);
+    if (n !== null) out.push(n);
+  }
+  return out;
+}
+
+// Turn parsed JSON into an array of numeric rows. Accepts a single vector, a
+// matrix, an array of objects, or {features|values|row|data: …}.
+function jsonToRows(text) {
+  let data;
+  try { data = JSON.parse(text); }
+  catch { throw new Error('That .json file is not valid JSON.'); }
+  const asRows = (arr) => Array.isArray(arr[0])
+    ? arr.map(r => r.map(toNum).filter(n => n !== null))                       // matrix
+    : (typeof arr[0] === 'object' && arr[0] !== null
+        ? arr.map(o => Object.values(o).map(toNum).filter(n => n !== null))    // array of objects
+        : [arr.map(toNum).filter(n => n !== null)]);                           // single vector
+  if (Array.isArray(data)) return data.length ? asRows(data) : [];
+  if (data && typeof data === 'object') {
+    const arr = data.features || data.values || data.row || data.data || data.sensors;
+    if (Array.isArray(arr)) return arr.length ? asRows(arr) : [];
+  }
+  throw new Error('Could not find a numeric array in the JSON.');
+}
+
+// Given rows of numbers, drop a header/empty rows, un-transpose a single-column
+// vector, and keep rows with ≥84 values (trimming trailing target columns such
+// as Fault_type/Severity). Returns { rows, skipped }.
+function rowsToFeatures(rowsOfNums) {
+  let data = rowsOfNums.filter(r => r.length > 0); // header row parses to 0 numbers
+  // Transposed layout: every line holds one value and the total is a clean
+  // multiple of 84 → reshape the flat list into 84-wide rows.
+  if (data.length && data.every(r => r.length === 1) && data.length % 84 === 0) {
+    const flat = data.flat();
+    data = [];
+    for (let i = 0; i < flat.length; i += 84) data.push(flat.slice(i, i + 84));
+  }
+  const rows = [], skipped = [];
+  data.forEach((r, i) => {
+    if (r.length >= 84) rows.push(r.slice(0, 84)); // first 84 = sensor cols (drops targets)
+    else skipped.push({ num: i + 1, count: r.length });
+  });
+  return { rows, skipped };
+}
+
+// Lazy-load the SheetJS reader only when an Excel file is actually uploaded.
+let _xlsxPromise = null;
+function loadSheetJS() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (_xlsxPromise) return _xlsxPromise;
+  _xlsxPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = () => window.XLSX ? resolve(window.XLSX)
+      : reject(new Error('The Excel reader loaded but did not initialise.'));
+    s.onerror = () => reject(new Error(
+      'Could not load the Excel reader (no internet?). Please export the sheet as CSV and upload that.'));
+    document.head.appendChild(s);
+  });
+  return _xlsxPromise;
+}
+
+// Read a file → { kind, rows, skipped }. Throws with a user-facing message.
+async function extractFeatureRowsFromFile(file) {
+  const buf  = await file.arrayBuffer();
+  const kind = detectFileKind(file, buf);
+
+  if (kind === 'excel') {
+    const XLSX = await loadSheetJS();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    if (!ws) throw new Error('The workbook has no sheets to read.');
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false });
+    const nums = aoa.map(r => (r || []).map(toNum).filter(n => n !== null));
+    return { kind: 'Excel workbook', ...rowsToFeatures(nums) };
+  }
+
+  const text = new TextDecoder('utf-8').decode(buf).replace(/^﻿/, '');
+  if (!text.trim()) throw new Error('The file is empty.');
+
+  if (kind === 'json') {
+    return { kind: 'JSON', ...rowsToFeatures(jsonToRows(text)) };
+  }
+
+  const delim = detectDelimiter(text);
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const nums  = lines.map(l => parseRowNums(l, delim));
+  return { kind: delimLabel(delim), ...rowsToFeatures(nums) };
+}
+
+async function handleFileUpload(e) {
+  const file = e.target.files[0];
+  e.target.value = ''; // reset so picking the same file re-fires onchange
+  if (!file) { addMsg('bot', 'No file selected. Choose an option:'); showReadyActions(); return; }
+
+  addMsg('bot', `📥 Reading ${file.name}…`, false);
+  addTyping();
+  let res;
+  try {
+    res = await extractFeatureRowsFromFile(file);
+  } catch (err) {
+    removeTyping();
+    addMsg('bot', `❌ ${err.message}`);
+    showReadyActions();
+    return;
+  }
+  removeTyping();
+
+  const { kind, rows, skipped } = res;
+
+  if (!rows.length) {
+    const first = skipped[0];
+    const got   = first ? first.count : 0;
+    addMsg('bot',
+      `❌ Detected ${kind}, but found no usable rows — the first data row had ${got} ` +
+      `numeric value${got === 1 ? '' : 's'} and each engine sample needs 84. ` +
+      `Provide one row of 84 sensor readings (a header row is fine), or 84 values one per line.`);
+    showReadyActions();
+    return;
+  }
+
+  addMsg('bot',
+    `🔎 Detected ${kind} — extracted ${rows.length} usable sample${rows.length === 1 ? '' : 's'} ` +
+    `of 84 sensor values${skipped.length ? `, skipped ${skipped.length}` : ''}.`, false);
+
+  // Single clean row → one-shot diagnosis.
+  if (rows.length === 1 && !skipped.length) {
+    runDiagnosis(rows[0], `Uploaded: ${file.name}`);
+    return;
+  }
+
+  if (skipped.length) {
+    const list = skipped.map(s => `row ${s.num} (${s.count})`).join(', ');
+    addMsg('bot', `⚠️ Skipped ${skipped.length} row${skipped.length > 1 ? 's' : ''} without 84 values: ${list}.`);
+  }
+  for (let i = 0; i < rows.length; i++) {
+    await runDiagnosis(rows[i], `Row ${i + 1} of ${rows.length} — ${file.name}`);
+    // Stop the batch on the first failure (server down / session expired);
+    // runDiagnosis only reaches state 'RESULT' on success and has already
+    // messaged the user about the error.
+    if (state !== 'RESULT') break;
+  }
+}
+
+// Recognize a raw sensor vector typed as plain numbers — separated by commas,
+// spaces, semicolons, or new lines, with or without surrounding brackets. Returns
+// the parsed number array, or null when the text contains any non-numeric token
+// (i.e. it's a real question and should go to the LLM). Mirrors the backend
+// deterministic_parse in src/integration/feature_parse.py.
+const _NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+function parseLooseFeatures(text) {
+  const cleaned = text.replace(/[\[\](){},;]/g, ' ').trim();
+  if (!cleaned) return null;
+  const tokens = cleaned.split(/\s+/);
+  // A lone number is ambiguous (could be a typo or part of a question); require
+  // at least two values before assuming it's a sensor vector.
+  if (tokens.length < 2) return null;
+  if (!tokens.every(t => _NUM_RE.test(t))) return null;
+  return tokens.map(Number);
 }
 
 function showError(msg) { addMsg('bot', `❌ ${msg}`, false); }
@@ -1968,13 +2470,7 @@ function renderResult(r, features) {
   html += renderSensorGrid(features);
   html += `</div>`;
   const bubble = addMsg('bot', html, true);
-  const newBtn = makeBtn('🔄 New Diagnosis', 'primary', () => {
-    newBtn.disabled = true;
-    addMsg('bot', 'Sure! Choose how to provide your sensor features:');
-    showReadyActions();
-  });
-  newBtn.style.marginTop = '10px';
-  bubble.appendChild(newBtn);
+  appendResultActions(bubble, r, features);
 }
 
 function renderPredictResult(r, features) {
@@ -2035,6 +2531,224 @@ function escHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+// ── Diagnosis report export ─────────────────────────────────────────
+// Turn a /diagnose (or /predict) result into a downloadable file. Everything is
+// built client-side from data already in the browser — no server round-trip, no
+// new dependency. Two formats: a Markdown file (.md) and a print-to-PDF view.
+// The export carries the cited manual sources verbatim — repair steps are only
+// ever as trustworthy as the manual they came from, so we never drop them.
+
+function reportTimestamp() {
+  // Local wall-clock time, plus the IANA zone so the report is unambiguous.
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const local = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  let zone = '';
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
+  return zone ? `${local} (${zone})` : local;
+}
+
+function reportFilename(r, ext) {
+  const ft = (r.fault_type || 'diagnosis').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  return `doctor-diesel-${ft || 'diagnosis'}-${stamp}.${ext}`;
+}
+
+function absUrl(u) {
+  if (!u) return '';
+  return /^https?:\/\//.test(u) ? u : location.origin + u;
+}
+
+// Normalised, format-agnostic view of a result, shared by the Markdown and PDF builders.
+function reportModel(r, features) {
+  const sevRaw  = parseFloat((r.severity ?? 0).toFixed(1));
+  const sevNorm = Math.min(100, Math.round((sevRaw / 51) * 100));
+  return {
+    ts:       reportTimestamp(),
+    who:      currentUser ? `${currentUser.username} (${currentUser.role})` : 'unknown',
+    fault:    r.fault_type || 'Unknown',
+    isNormal: r.fault_type === 'Normal',
+    confPct:  Math.round((r.confidence ?? 0) * 100),
+    sevRaw, sevNorm,
+    urgency:  r.urgency || '',
+    repair:   r.repair_summary || '',
+    chunks:   r.retrieved_chunks || [],
+    sources:  r.sources || [],
+    figures:  r.figures || [],
+    features: (features && features.length === 84) ? features : null,
+  };
+}
+
+function reportMarkdown(r, features) {
+  const m = reportModel(r, features);
+  const L = [];
+  L.push('# Doctor-Diesel — Diagnosis Report', '');
+  L.push(`- **Generated:** ${m.ts}`);
+  L.push(`- **By:** ${m.who}`, '');
+  L.push('## Diagnosis', '');
+  L.push('| Field | Value |', '| --- | --- |');
+  L.push(`| Fault type | ${m.fault} |`);
+  L.push(`| Confidence | ${m.confPct}% |`);
+  L.push(`| Severity | ${m.sevRaw}% |`);
+  if (m.urgency) L.push(`| Urgency | ${m.urgency} |`);
+  L.push('');
+  L.push('## OEM Repair Guidance', '');
+  if (m.isNormal) L.push('Engine operating within normal parameters — no repair action required.');
+  else if (m.repair) L.push(m.repair);
+  else L.push('_No repair guidance returned for this result._');
+  L.push('');
+  if (m.chunks.length) {
+    L.push('## Sources', '');
+    m.chunks.forEach((c, i) => {
+      L.push(`### ${i + 1}. ${c.section_title || 'Section'} — score ${(c.score ?? 0).toFixed(3)}`, '');
+      const ex = (c.excerpt || '').trim().replace(/\s+/g, ' ');
+      if (ex) L.push('> ' + ex, '');
+    });
+  } else if (m.sources.length) {
+    L.push('## Sources', '');
+    m.sources.forEach(s => L.push(`- ${s}`));
+    L.push('');
+  }
+  if (m.figures.length) {
+    L.push('## Manual Diagrams', '');
+    m.figures.forEach(f => {
+      const cap = f.caption || f.section_title || 'Illustration';
+      const url = absUrl(f.image_url);
+      L.push(`- ${cap}${url ? ` — ${url}` : ''}`);
+    });
+    L.push('');
+  }
+  if (m.features) {
+    L.push('## Appendix — Input Sensor Vector (84 values)', '');
+    L.push('```json', '[' + m.features.map(v => Number(v).toFixed(6)).join(', ') + ']', '```', '');
+  }
+  L.push('---');
+  L.push('_Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair steps are grounded in the Perkins 1104E/1106E service manual — verify against the source before acting._');
+  return L.join('\n');
+}
+
+function downloadDiagnosisReport(r, features) {
+  const blob = new Blob([reportMarkdown(r, features)], { type: 'text/markdown;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = reportFilename(r, 'md');
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Open a clean, print-styled document and trigger the browser print dialog, where
+// "Save as PDF" is the default destination. Light theme — dark UI prints badly.
+function printDiagnosisReport(r, features) {
+  const m = reportModel(r, features);
+  const e = escHtml;
+  const sevCol = m.sevNorm < 30 ? '#16a34a' : m.sevNorm < 60 ? '#d97706' : '#dc2626';
+
+  let body = '';
+  body += `<header>
+    <div class="brand"><span class="logo">⚙️</span> Doctor-Diesel</div>
+    <div class="sub">Diesel Engine Diagnosis Report</div>
+    <div class="meta">Generated ${e(m.ts)} · by ${e(m.who)}</div>
+  </header>`;
+
+  body += `<section class="cards">
+    <div class="card"><div class="k">Fault type</div><div class="v">${e(m.fault)}</div></div>
+    <div class="card"><div class="k">Confidence</div><div class="v">${m.confPct}%</div></div>
+    <div class="card"><div class="k">Severity</div><div class="v">${m.sevRaw}%</div></div>
+    ${m.urgency ? `<div class="card"><div class="k">Urgency</div><div class="v">${e(m.urgency)}</div></div>` : ''}
+  </section>`;
+
+  body += `<div class="bar"><div class="bar-fill" style="width:${m.sevNorm}%;background:${sevCol};"></div></div>`;
+
+  body += `<h2>OEM Repair Guidance</h2>`;
+  if (m.isNormal) body += `<p class="ok">Engine operating within normal parameters — no repair action required.</p>`;
+  else if (m.repair) body += `<div class="repair">${e(m.repair).replace(/\n/g, '<br>')}</div>`;
+  else body += `<p class="muted">No repair guidance returned for this result.</p>`;
+
+  if (m.chunks.length) {
+    body += `<h2>Sources</h2>`;
+    m.chunks.forEach((c, i) => {
+      body += `<div class="src">
+        <div class="src-h">${i + 1}. ${e(c.section_title || 'Section')} <span class="score">score ${(c.score ?? 0).toFixed(3)}</span></div>
+        ${c.excerpt ? `<div class="src-x">${e((c.excerpt || '').trim())}</div>` : ''}
+      </div>`;
+    });
+  } else if (m.sources.length) {
+    body += `<h2>Sources</h2><ul>${m.sources.map(s => `<li>${e(s)}</li>`).join('')}</ul>`;
+  }
+
+  if (m.figures.length) {
+    body += `<h2>Manual Diagrams</h2><div class="figs">`;
+    m.figures.forEach(f => {
+      const cap = e(f.caption || f.section_title || 'Illustration');
+      const url = e(absUrl(f.image_url));
+      body += `<figure>${url ? `<img src="${url}" alt="${cap}"/>` : ''}<figcaption>${cap}</figcaption></figure>`;
+    });
+    body += `</div>`;
+  }
+
+  body += `<footer>Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair steps are grounded in the Perkins 1104E/1106E service manual — verify against the source before acting.</footer>`;
+
+  const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>
+    <title>${e(reportFilename(r, 'pdf').replace(/\.pdf$/, ''))}</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; color: #1a1d27; margin: 40px; line-height: 1.6; }
+      header { border-bottom: 2px solid #b45309; padding-bottom: 14px; margin-bottom: 22px; }
+      .brand { font-size: 22px; font-weight: 800; } .logo { font-size: 20px; }
+      .sub { font-size: 14px; color: #475569; margin-top: 2px; }
+      .meta { font-size: 12px; color: #64748b; margin-top: 6px; }
+      .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 10px; }
+      .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 16px; min-width: 120px; }
+      .card .k { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+      .card .v { font-size: 20px; font-weight: 800; margin-top: 2px; }
+      .bar { height: 8px; background: #e2e8f0; border-radius: 6px; overflow: hidden; margin: 4px 0 8px; }
+      .bar-fill { height: 100%; }
+      h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: #334155; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin: 26px 0 10px; }
+      .repair { background: #f8fafc; border-left: 3px solid #b45309; border-radius: 6px; padding: 12px 14px; font-size: 14px; }
+      .ok { color: #16a34a; font-weight: 600; } .muted { color: #64748b; }
+      .src { margin-bottom: 12px; } .src-h { font-weight: 700; font-size: 13px; }
+      .score { color: #64748b; font-weight: 400; font-size: 11px; }
+      .src-x { font-size: 12px; color: #334155; margin-top: 3px; white-space: pre-wrap; }
+      .figs { display: flex; flex-wrap: wrap; gap: 16px; }
+      figure { margin: 0; max-width: 260px; } figure img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; }
+      figcaption { font-size: 11px; color: #64748b; margin-top: 4px; }
+      footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; }
+      @media print { body { margin: 0; } @page { margin: 18mm; } }
+    </style></head><body>${body}
+    <script>window.addEventListener('load',function(){setTimeout(function(){window.print();},200);});<\/script>
+    </body></html>`;
+
+  const win = window.open('', '_blank');
+  if (!win) {
+    addMsg('bot', '⚠️ Pop-up blocked — allow pop-ups for this site to save as PDF, or use “Download (.md)”.');
+    return;
+  }
+  win.document.open();
+  win.document.write(doc);
+  win.document.close();
+  win.focus();
+}
+
+// Attach the export + next-step buttons under a rendered result card.
+function appendResultActions(bubble, r, features) {
+  const row = document.createElement('div');
+  row.className = 'result-actions';
+  row.appendChild(makeBtn('⬇ Download (.md)', 'preset', () => downloadDiagnosisReport(r, features)));
+  row.appendChild(makeBtn('🖨 Save as PDF', 'preset', () => printDiagnosisReport(r, features)));
+  const newBtn = makeBtn('🔄 New Diagnosis', 'primary', () => {
+    newBtn.disabled = true;
+    addMsg('bot', 'Sure! Choose how to provide your sensor features:');
+    showReadyActions();
+  });
+  row.appendChild(newBtn);
+  bubble.appendChild(row);
+}
+
 // Render manual diagrams matched to an answer/diagnosis as a thumbnail strip.
 // Images open full-size in a new tab on click. Returns '' when no figures.
 function renderFigures(figures) {
@@ -2073,7 +2787,11 @@ document.getElementById('nav-links').addEventListener('click', e => {
 document.addEventListener('click', e => {
   if (navEl.classList.contains('open') && !navEl.contains(e.target)) closeNav();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (navEl.classList.contains('open')) { closeNav(); return; }
+  if (document.body.classList.contains('app-open')) closeApp();
+});
 
 // ── Scrollspy: highlight the nav link for the section in view ───────
 (function () {
@@ -2097,6 +2815,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); 
 
 // Render the logged-out nav state on first load so "Sign In" is visible up top.
 updateNavAuth();
+
+// Open the workspace on load if the URL already points at it (deep link / refresh).
+applyAppState(location.hash === '#app');
 </script>
 </body>
 </html>

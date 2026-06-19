@@ -6,7 +6,6 @@ citations, injection flagging, cache_control wiring, and structured output —
 behaves as a regression suite for the non-deterministic generation layer.
 """
 import json
-import os
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -14,11 +13,11 @@ import pytest
 
 from src.rag import generate
 from src.rag.generate import (
-    _generate_with_anthropic,
     _SYSTEM_PROMPT,
+    _generate_with_anthropic,
     generate_repair_summary,
 )
-from src.rag.guardrails import check_no_injection_leak, validate_repair_summary
+from src.rag.guardrails import check_no_injection_leak
 
 _GOLDEN = json.loads((Path(__file__).resolve().parents[1] / "eval" / "golden_generation_set.json").read_text())
 
@@ -134,3 +133,65 @@ def test_structured_disabled_returns_none(monkeypatch):
     with patch("src.rag.generate._generate_with_anthropic", return_value="1. Check fuel filter [Low Power/Poor or No Response to Throttle]."):
         result = generate_repair_summary("Fuel", 18.0, chunks)
     assert result["structured"] is None
+
+
+# ── Streaming repair summary (audit C-2) ──────────────────────────────────────
+
+
+class _FakeStream:
+    """Stand-in for anthropic's streaming context manager."""
+
+    def __init__(self, chunks, captured):
+        self._chunks = chunks
+        self._captured = captured
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    @property
+    def text_stream(self):
+        return iter(self._chunks)
+
+
+def test_stream_repair_summary_uses_cached_blocks(monkeypatch):
+    """The streaming path sends the SAME cached system + sections blocks as the
+    buffered path, so repeat same-fault streams hit the Anthropic prompt cache."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    captured = {}
+    chunks = [{"section_title": "Low Power", "text": "Check the fuel filter.", "score": 0.9}]
+
+    def fake_stream(**kwargs):
+        captured.update(kwargs)
+        return _FakeStream(["1. Check the fuel filter ", "[Low Power]."], captured)
+
+    with patch("anthropic.Anthropic") as cls:
+        cls.return_value.messages.stream.side_effect = fake_stream
+        events = list(generate.stream_repair_summary("Fuel", 18.0, chunks))
+
+    # system + context blocks are cached prefixes
+    assert captured["system"][0]["cache_control"] == {"type": "ephemeral"}
+    assert captured["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral"}
+    # token events first, terminal event last with the guardrail verdict
+    assert events[0]["token"] == "1. Check the fuel filter "
+    assert events[-1]["done"] is True
+    assert events[-1]["guardrail"]["passed"] is True
+
+
+def test_stream_repair_summary_falls_back_to_provider_chain(monkeypatch):
+    """With no Anthropic key but a configured fallback, streaming degrades to the
+    buffered provider chain (OpenAI) instead of dying — emitting one token event."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    chunks = [{"section_title": "Low Power", "text": "Check the fuel filter.", "score": 0.9}]
+
+    with patch(
+        "src.rag.generate._complete",
+        return_value=("1. Check the fuel filter [Low Power].", "openai"),
+    ) as mock_complete:
+        events = list(generate.stream_repair_summary("Fuel", 18.0, chunks))
+
+    mock_complete.assert_called_once()
+    assert events[0]["token"] == "1. Check the fuel filter [Low Power]."
+    assert events[-1]["done"] is True

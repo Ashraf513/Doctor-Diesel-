@@ -67,6 +67,38 @@ def extract_citations(text: str) -> list[str]:
     return [c.strip() for c in _CITATION_PATTERN.findall(text)]
 
 
+# Shortest token allowed to count as a citation/source match. Guards against a
+# 1–2 character citation (e.g. "[a]") spuriously matching an unrelated source.
+_MIN_MATCH_LEN = 3
+
+
+def _norm(text: str) -> str:
+    """Lower-case and collapse internal whitespace for tolerant comparison."""
+    return " ".join(text.lower().split())
+
+
+def citation_matches_source(citation: str, sources: list[str]) -> bool:
+    """True when a bracketed citation references one of the retrieved sources.
+
+    A real citation embeds the section title inside a longer string, e.g.
+    'Perkins 1104E/1106E Troubleshooting Manual — "Low Power"' cites the source
+    "Low Power". Matching is therefore substring-based but length-guarded so a
+    trivially short citation cannot match an unrelated source.
+    """
+    cl = _norm(citation)
+    for source in sources:
+        sl = _norm(source)
+        if not sl:
+            continue
+        if cl == sl:
+            return True
+        if len(sl) >= _MIN_MATCH_LEN and sl in cl:
+            return True
+        if len(cl) >= _MIN_MATCH_LEN and cl in sl:
+            return True
+    return False
+
+
 def check_not_empty(summary: str) -> str | None:
     if not summary or not summary.strip():
         return "Empty summary."
@@ -74,34 +106,53 @@ def check_not_empty(summary: str) -> str | None:
 
 
 def check_citation(summary: str, sources: list[str]) -> str | None:
-    """A valid citation references one of the retrieved sources. An answer that
-    flags itself as general knowledge / not covered is also acceptable (it is
-    honestly labelled, not a fabricated manual reference)."""
-    if uses_general_knowledge(summary):
-        return None
+    """A valid citation references one of the retrieved sources.
+
+    The general-knowledge allowance is scoped to the LINE that opts in: a citation
+    on a line NOT flagged as general knowledge that matches no retrieved source is
+    a fabricated manual reference and fails — even if other lines are labelled
+    general knowledge (a label elsewhere must not license a bogus citation here).
+    A wholly general-knowledge answer needs no manual citation.
+    """
     if not sources:
         return None  # nothing to cite against
-    citations = extract_citations(summary)
-    for c in citations:
-        cl = c.lower()
-        if any(cl in s.lower() or s.lower() in cl for s in sources):
-            return None
-    return "No cited section matches the retrieved sources, and the answer is not flagged as general knowledge."
+    fabricated: list[str] = []
+    has_valid_citation = False
+    for line in summary.splitlines():
+        if uses_general_knowledge(line):
+            continue  # this line honestly opts out of manual grounding
+        for citation in extract_citations(line):
+            if citation_matches_source(citation, sources):
+                has_valid_citation = True
+            else:
+                fabricated.append(citation)
+    if fabricated:
+        return f"Cited sections do not match the retrieved sources: {fabricated}"
+    if not has_valid_citation and not uses_general_knowledge(summary):
+        return "No cited section matches the retrieved sources, and the answer is not flagged as general knowledge."
+    return None
 
 
 def check_grounded_specs(summary: str, chunks: list[dict]) -> str | None:
     """Numeric engineering specs presented as coming from the manual must appear
-    in the retrieved context. If the answer flags that it draws on general
-    knowledge, its specs are allowed — the assistant may legitimately supply
-    generator/engine specs the manual does not contain."""
-    if uses_general_knowledge(summary):
-        return None
+    in the retrieved context.
+
+    The general-knowledge allowance is scoped per LINE: a spec on a line flagged
+    as general knowledge is permitted (the assistant may legitimately supply specs
+    the manual lacks), but a spec on a manual-grounded line must appear in the
+    retrieved context — a general-knowledge label on a different line cannot
+    license a fabricated, manual-attributed spec.
+    """
     context = " ".join(c.get("text", "") for c in chunks).lower().replace(" ", "")
-    unsupported = [
-        spec
-        for spec in _SPEC_PATTERN.findall(summary)
-        if spec.lower().replace(" ", "") not in context
-    ]
+    unsupported: list[str] = []
+    for line in summary.splitlines():
+        if uses_general_knowledge(line):
+            continue
+        unsupported.extend(
+            spec
+            for spec in _SPEC_PATTERN.findall(line)
+            if spec.lower().replace(" ", "") not in context
+        )
     if unsupported:
         return f"Unsupported numeric specs not found in retrieved context: {unsupported}"
     return None

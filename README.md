@@ -22,11 +22,14 @@ src/integration/   diagnose() → LangGraph supervisor: ML node → RAG node
         │     ▲
         │  src/rag/   PDF ingest → ChromaDB (118 chunks) → retrieve() → generate()
         ▼
-src/api/           FastAPI: POST /predict  |  POST /diagnose
-        │
+src/api/           FastAPI: auth (JWT) · /predict · /diagnose · /ask · /assistant
+        │          · /agent/ask · voice · admin · streaming/async — see API section
         ▼
 eval/run.py        One report: ML metrics + retrieval (hit@k/MRR) + LLM-as-judge
 ```
+
+Also exposed: `src/agent/` (LangGraph ReAct agent + tools), `src/mcp/` (the same tools over the
+Model Context Protocol), and `src/llm/` (Anthropic/OpenAI clients with provider fallback).
 
 **Single entry point:** `src/integration/diagnose.diagnose(raw_row)` → `{fault_type, confidence, severity, urgency, repair_summary, sources}`
 
@@ -133,9 +136,27 @@ python -m src.ml.predict --row 0
 
 ## API
 
+All endpoints require a JWT **except** `/health`, `/health/ready`, `/`, `/metrics`, and `/docs`.
+Get a token from `POST /auth/login`, then send `Authorization: Bearer <token>`. The interactive
+Swagger UI (with "Try it out" for every endpoint) is at **http://localhost:8000/docs**.
+
+> **Copy-paste `curl` recipes for every endpoint — with seed credentials and a sample sensor row — are in [TESTING.md](TESTING.md).**
+
+| Group | Endpoints | Notes |
+|-------|-----------|-------|
+| **Auth** | `POST /auth/login` · `/auth/register` · `/auth/refresh` · `/auth/logout` · `GET /auth/me` | JWT access + refresh tokens, refresh rotation, token blacklist on logout. Self-registration always creates a low-privilege `operator`. |
+| **Health** | `GET /health` · `/health/ready` | Unauthenticated liveness / readiness probes. |
+| **ML** | `POST /predict` · `/predict/batch` · `GET /predict/{id}/explain` | Fault + severity; batch ≤ 100 rows; SHAP feature attributions. |
+| **Diagnosis** | `POST /diagnose` · `/diagnose/stream` · `/diagnose/async` · `GET /diagnose/jobs/{id}` · `POST /diagnose/{id}/feedback` | Full ML→RAG loop; SSE token streaming; async job queue; thumbs up/down feedback. |
+| **Assistant** | `POST /ask` · `/agent/ask` · `/assistant` | Grounded manual Q&A; agentic tool-calling; auto-routing of sensor-vs-question with web-search fallback. |
+| **Voice** | `POST /voice/transcribe` · `/speak` · `/voice/ask` | Whisper speech-to-text + text-to-speech; full spoken question→answer loop. |
+| **Admin** *(manager)* | `/admin/users` · `/admin/audit` · `/admin/stats` · `/admin/trends` · `/admin/feedback` · `/admin/uncertain` · `/admin/model/*` · `/admin/rag/clear` | User CRUD, audit/stats dashboards, active-learning queue, model versioning, RAG store management. |
+
+Several endpoints are **feature-flagged** (off by default) — see [API config & feature flags](#api-config--feature-flags).
+
 ### `POST /predict`
 
-ML-only fault diagnosis.
+ML-only fault diagnosis. `features` is the 84 raw sensor values (array) **or** a loose string of them.
 
 ```json
 { "features": [0.12, 0.34, ...] }   // 84 raw sensor values
@@ -143,7 +164,8 @@ ML-only fault diagnosis.
 
 Response:
 ```json
-{ "fault_type": "Compression", "confidence": 0.98, "severity": 22.5 }
+{ "fault_type": "Compression", "confidence": 0.98, "severity": 22.5,
+  "model_version": "xgboost:...", "low_confidence": false, "request_id": "..." }
 ```
 
 ### `POST /diagnose`
@@ -162,6 +184,13 @@ Response:
 }
 ```
 
+### `POST /assistant`
+
+One entry point that routes free-text input: **sensor data** → ML (classify fault + predict
+severity, answered as a severity band), or a **question** → RAG over the Perkins manual, falling
+back to Claude web search when the manual doesn't cover it (`WEB_SEARCH_ENABLED`). Returns a
+markdown answer with a "Sources Used" section.
+
 ### `POST /agent/ask`  *(set `AGENT_ENABLED=true`)*
 
 Agentic alternative to `/ask`. A **LangGraph ReAct agent** decides which tools to
@@ -177,6 +206,32 @@ Response includes the answer, the manual sections surfaced, and the agentic trac
 ```json
 { "answer": "...", "sources": ["Engine Cranks but Will Not Start"], "tools_used": ["search_manual"] }
 ```
+
+---
+
+## API config & feature flags
+
+Configuration is centralized in [src/api/config.py](src/api/config.py) (pydantic-settings; read from
+environment / `.env`). Two vars are **required** at startup — the app refuses to boot without them:
+
+- `JWT_SECRET_KEY` — sign tokens (`python -c "import secrets; print(secrets.token_hex(32))"`)
+- `ANTHROPIC_API_KEY` — RAG generation + LLM-as-judge eval
+
+Optional capabilities, all **off by default** unless noted:
+
+| Flag | Default | Enables |
+|------|---------|---------|
+| `AGENT_ENABLED` | false | `/agent/ask` LangGraph ReAct agent |
+| `AUDIO_ENABLED` | false | Voice endpoints (needs `OPENAI_API_KEY`) |
+| `WEB_SEARCH_ENABLED` | false | `/assistant` web-search fallback |
+| `RERANK_ENABLED` | false | Cohere cross-encoder reranking (needs `COHERE_API_KEY`) |
+| `STRUCTURED_OUTPUT_ENABLED` | false | Typed repair object via forced tool-calling |
+| `GUARDRAILS_STRICT` | false | Hard-fail generation on guardrail violations |
+| `EMAIL_ALERTS_ENABLED` | false | SMTP alert on HIGH-urgency diagnoses |
+| `REDACTION_ENABLED` | false | PII redaction of logged free-text |
+| `FIGURES_ENABLED` | true | Attach matched manual diagrams (inert until the figure store is built) |
+| `FEATURE_PARSE_LLM_ENABLED` | true | LLM fallback for messy `/predict` + `/diagnose` input |
+| `RATE_LIMIT_ENABLED` | true | Per-IP rate limiting (set `RATE_LIMIT_STORAGE_URI` for multi-worker) |
 
 ---
 

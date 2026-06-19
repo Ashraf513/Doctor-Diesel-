@@ -28,6 +28,9 @@ import numpy as np
 
 from src.data.constants import N_FEATURES
 
+# Upper bound on the model-supplied `k` for search_manual (over-fetch guard).
+_MAX_SEARCH_K = 20
+
 # Single source of truth for tool metadata. The LangGraph agent uses
 # description; the MCP server uses both description and input_schema.
 TOOL_SPECS: dict[str, dict] = {
@@ -129,6 +132,12 @@ def build_tools(artifacts: dict) -> dict[str, Callable]:
         _need(artifacts, "store")
         from src.rag.retrieve import retrieve
 
+        # Clamp k: the model (or an MCP client) supplies it, so bound it to keep a
+        # single tool call from over-fetching the whole store and ballooning tokens.
+        try:
+            k = max(1, min(int(k), _MAX_SEARCH_K))
+        except (TypeError, ValueError):
+            k = 5
         chunks = retrieve(query, artifacts["store"], k=k)
         return [
             {

@@ -132,6 +132,16 @@ def test_match_figures_dedups_semantic_and_section():
     assert "g003" in ids  # the other Engine Wiring figure is added via section-link
 
 
+def test_match_figures_dedups_same_graphic_across_pages():
+    # Same diagram rendered on two consecutive pages: same graphic_id, different
+    # image_file. Must collapse to a single figure, not show as a duplicate.
+    p189 = {**_INDEX[0], "page": 189, "image_file": "g001_p189.jpg"}
+    p190 = {**_INDEX[0], "page": 190, "image_file": "g001_p190.jpg"}
+    store = _mock_store([p189, p190], [0.1, 0.12])  # both clear the 0.35 floor
+    out = match_figures("fuel pump schematic", [], _INDEX, store=store, limit=5)
+    assert [f["graphic_id"] for f in out] == ["g001"]
+
+
 def test_match_figures_respects_limit():
     store = _mock_store([_INDEX[0]], [0.1])
     out = match_figures("fuel pump", ["Engine Wiring"], _INDEX, store=store, limit=1)

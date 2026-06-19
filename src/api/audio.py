@@ -87,10 +87,10 @@ def transcribe_audio(audio_bytes: bytes, filename: str = "audio.wav") -> str:
             f"{', '.join(sorted(SUPPORTED_AUDIO_FORMATS))}."
         )
 
-    import openai
+    from src.llm.clients import openai_client
 
     settings = get_settings()
-    client = openai.OpenAI(api_key=settings.openai_api_key)
+    client = openai_client(api_key=settings.openai_api_key)  # timeout + retries (C-4)
     try:
         # The SDK accepts a (filename, bytes) tuple as the file argument.
         transcript = client.audio.transcriptions.create(
@@ -120,10 +120,10 @@ def synthesize_speech(text: str, voice: str | None = None) -> bytes:
     if not text:
         raise ValueError("No text provided to synthesize.")
 
-    import openai
+    from src.llm.clients import openai_client
 
     settings = get_settings()
-    client = openai.OpenAI(api_key=settings.openai_api_key)
+    client = openai_client(api_key=settings.openai_api_key)  # timeout + retries (C-4)
     try:
         response = client.audio.speech.create(
             model=settings.tts_model,

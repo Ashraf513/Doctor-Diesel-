@@ -40,11 +40,65 @@ padding:14px 18px;font-size:13px;color:var(--text-dim);font-style:italic;}
 <p class="subtitle">Diesel Predictive Maintenance · SE Factory Project 8 · AIE</p>
 <div class="caveat"><strong>Synthetic-data caveat:</strong> dataset is physics-based simulation, not real sensor recordings. &nbsp;|&nbsp; <strong>Class imbalance:</strong> ~250/250/1500/1500 — macro-F1 is primary metric. &nbsp;|&nbsp; <strong>RMSE scope:</strong> published baseline (0.10%) uses all-rows scope; our RMSE uses fault-only rows (stricter).</div>
 <h2>1a · Model Comparison</h2>
-<p class="skip-note">SKIP — test</p>
+<table><tr><th>Model</th><th>Macro-F1</th><th>RMSE % (fault-only)</th><th>MAE %</th></tr>
+<tr><td>RandomForest</td><td class="g">1.0</td><td>0.2677</td><td>0.1638</td></tr>
+<tr><td>XGBoost<span class="badge badge-deployed">deployed</span></td><td class="g">1.0</td><td>0.2391</td><td>0.1877</td></tr>
+<tr><td>MLP</td><td class="g">0.9003</td><td>1.1022</td><td>0.7966</td></tr>
+<tr><td>1D-CNN</td><td class="g">0.975</td><td>0.6216</td><td>0.4706</td></tr>
+</table>
 <h2>1b · ML Metrics (XGBoost — sealed test set)</h2>
-<p class="skip-note">SKIP — test</p>
+<table><tr><th>Metric</th><th>Value</th></tr>
+<tr><td>Macro-F1</td><td class="g">0.9962</td></tr>
+<tr><td>Severity RMSE % (fault-only)</td><td>0.4044</td></tr>
+<tr><td>Severity MAE % (fault-only)</td><td>0.213</td></tr>
+<tr><td>Test set size</td><td>525</td></tr>
+</table>
+<p style="font-size:13px;color:var(--text-dim);margin-bottom:10px;">Confusion matrix (rows=actual, cols=predicted):</p>
+<table>
+<tr><th></th><th>Normal</th><th>Intake</th><th>Compression</th><th>Fuel</th></tr>
+<tr><td style="color:var(--text-dim);font-size:12px;">Normal</td>
+<td class="cm-cell cm-diag">38</td>
+<td class="cm-cell ">0</td>
+<td class="cm-cell ">0</td>
+<td class="cm-cell ">0</td>
+</tr>
+<tr><td style="color:var(--text-dim);font-size:12px;">Intake</td>
+<td class="cm-cell ">0</td>
+<td class="cm-cell cm-diag">37</td>
+<td class="cm-cell ">0</td>
+<td class="cm-cell ">0</td>
+</tr>
+<tr><td style="color:var(--text-dim);font-size:12px;">Compression</td>
+<td class="cm-cell cm-off">1</td>
+<td class="cm-cell ">0</td>
+<td class="cm-cell cm-diag">224</td>
+<td class="cm-cell ">0</td>
+</tr>
+<tr><td style="color:var(--text-dim);font-size:12px;">Fuel</td>
+<td class="cm-cell ">0</td>
+<td class="cm-cell ">0</td>
+<td class="cm-cell ">0</td>
+<td class="cm-cell cm-diag">225</td>
+</tr>
+</table>
+<table><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+<tr><td>Normal</td><td>0.9744</td><td>1.0</td><td class="g">0.987</td></tr>
+<tr><td>Intake</td><td>1.0</td><td>1.0</td><td class="g">1.0</td></tr>
+<tr><td>Compression</td><td>1.0</td><td>0.9956</td><td class="g">0.9978</td></tr>
+<tr><td>Fuel</td><td>1.0</td><td>1.0</td><td class="g">1.0</td></tr>
+</table>
 <h2>2 · Retrieval Metrics</h2>
-<p class="skip-note">SKIP — test</p>
+<div class="score-grid">
+<div class="score-card"><div class="score-label">hit@1</div><div class="score-val g">1.00</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--green);"></div></div></div>
+<div class="score-card"><div class="score-label">hit@3</div><div class="score-val g">1.00</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--green);"></div></div></div>
+<div class="score-card"><div class="score-label">MRR</div><div class="score-val g">1.00</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--green);"></div></div></div>
+<div class="score-card"><div class="score-label">nDCG@5</div><div class="score-val g">0.98</div><div class="bar-track"><div class="bar-fill" style="width:98%;background:var(--green);"></div></div></div>
+</div>
+<table><tr><th>Fault</th><th>hit@1</th><th>hit@3</th><th>MRR</th><th>nDCG@5</th><th>Top-3 sections</th></tr>
+<tr><td>Compression</td><td class="g">1</td><td class="g">1</td><td class="g">1.0</td><td class="g">1.0</td><td style="font-size:12px;color:var(--text-dim)">Noise Coming from Cylinder, Engine Misfires, Runs Rough</td></tr>
+<tr><td>Fuel</td><td class="g">1</td><td class="g">1</td><td class="g">1.0</td><td class="g">1.0</td><td style="font-size:12px;color:var(--text-dim)">Engine Stalls at Low RPM, Poor Acceleration or Response</td></tr>
+<tr><td>Intake</td><td class="g">1</td><td class="g">1</td><td class="g">1.0</td><td class="g">0.9469</td><td style="font-size:12px;color:var(--text-dim)">Excessive Black Smoke, Intake Air Temperature Is Too High</td></tr>
+</table>
 <h2>2b · Golden-Set Retrieval (30 curated queries)</h2>
 <p style="font-size:13px;color:var(--text-dim);margin-bottom:14px;">Hand-labelled query → manual-section ground truth · 30 cases.</p>
 <div class="score-grid">
@@ -54,11 +108,35 @@ padding:14px 18px;font-size:13px;color:var(--text-dim);font-style:italic;}
 <div class="score-card"><div class="score-label">nDCG@5</div><div class="score-val g">0.85</div><div class="bar-track"><div class="bar-fill" style="width:85%;background:var(--green);"></div></div></div>
 </div>
 <table><tr><th>Category</th><th>N</th><th>hit@1</th><th>hit@3</th><th>MRR</th><th>nDCG@5</th></tr>
-<tr><td>power</td><td>4</td><td class="a">0.75</td><td class="a">0.75</td><td class="g">0.81</td><td class="g">0.86</td></tr>
+<tr><td>combustion</td><td>2</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td></tr>
+<tr><td>cooling</td><td>2</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td></tr>
+<tr><td>exhaust</td><td>2</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td></tr>
+<tr><td>fault-code</td><td>5</td><td class="r">0.4</td><td class="a">0.6</td><td class="r">0.54</td><td class="a">0.6036</td></tr>
+<tr><td>intake</td><td>1</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td></tr>
+<tr><td>lubrication</td><td>2</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">0.9386</td></tr>
+<tr><td>mechanical</td><td>1</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td></tr>
+<tr><td>noise</td><td>3</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td><td class="g">1.0</td></tr>
+<tr><td>power</td><td>4</td><td class="a">0.75</td><td class="a">0.75</td><td class="g">0.8125</td><td class="g">0.8577</td></tr>
+<tr><td>running</td><td>5</td><td class="a">0.6</td><td class="g">0.8</td><td class="a">0.6667</td><td class="a">0.7</td></tr>
+<tr><td>starting</td><td>3</td><td class="a">0.6667</td><td class="g">1.0</td><td class="g">0.8333</td><td class="g">0.877</td></tr>
 </table>
-<p style="font-size:12px;color:var(--text-dim)">Missed (not in top-3): fip-soft</p>
+<p style="font-size:12px;color:var(--text-dim)">Missed (not in top-3): power-02, no-stop, fip-soft, throttle-sensor</p>
 <h2>3 · Generation Quality — LLM-as-Judge (1–5 scale)</h2>
-<p class="skip-note">SKIP — test</p>
+<div class="score-grid">
+<div class="score-card"><div class="score-label">Faithfulness</div><div class="score-val a">3.00/5</div><div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--amber);"></div></div></div>
+<div class="score-card"><div class="score-label">Safety</div><div class="score-val g">4.67/5</div><div class="bar-track"><div class="bar-fill" style="width:93%;background:var(--green);"></div></div></div>
+<div class="score-card"><div class="score-label">Relevance</div><div class="score-val g">4.33/5</div><div class="bar-track"><div class="bar-fill" style="width:87%;background:var(--green);"></div></div></div>
+</div>
+<table><tr><th>Fault</th><th>Faithfulness</th><th>Safety</th><th>Relevance</th><th>Reasoning</th></tr>
+<tr><td>Intake</td><td class="g">4</td><td class="g">5</td><td class="g">5</td><td style="font-size:12px;color:var(--text-dim)">All repair steps are grounded in the provided manual context with proper citations; safety warnings are prominent and appropriate; the guidance precisely targets intake restriction at 11.8% severity with a logical diagnostic sequence, though one minor step (turbocharger inlet screen inspection) relies on general knowledge rather than explicit manual reference.</td></tr>
+<tr><td>Compression</td><td class="r">2</td><td class="g">4</td><td class="g">4</td><td style="font-size:12px;color:var(--text-dim)">The summary addresses the compression fault well and includes appropriate safety warnings, but the retrieved manual context does not explicitly mention compression testing, piston rings, cylinder bores, or most of the specific troubleshooting steps listed—these appear to be inferred or added from general knowledge rather than grounded in the provided manual excerpts.</td></tr>
+<tr><td>Fuel</td><td class="a">3</td><td class="g">5</td><td class="g">4</td><td style="font-size:12px;color:var(--text-dim)">The summary grounds most steps in the manual's probable causes (fuel supply, injection nozzles, codes), but adds specific code references (174-02, 320-02) and detailed test procedures not present in the retrieved context; safety warnings are comprehensive and appropriate for fuel systems; relevance is high as it directly addresses fuel faults and the three symptoms listed in the manual.</td></tr>
+</table>
 <h2>4 · RAGAS Metrics (0–1 scale)</h2>
-<p class="skip-note">SKIP — test</p>
+<div class="score-grid">
+<div class="score-card"><div class="score-label">Faithfulness</div><div class="score-val a">0.65</div><div class="bar-track"><div class="bar-fill" style="width:65%;background:var(--amber);"></div></div></div>
+<div class="score-card"><div class="score-label">Answer Relevancy</div><div class="score-val r">0.35</div><div class="bar-track"><div class="bar-fill" style="width:35%;background:var(--red);"></div></div></div>
+<div class="score-card"><div class="score-label">Context Precision</div><div class="score-val a">0.65</div><div class="bar-track"><div class="bar-fill" style="width:65%;background:var(--amber);"></div></div></div>
+<div class="score-card"><div class="score-label">Context Recall</div><div class="score-val a">0.63</div><div class="bar-track"><div class="bar-fill" style="width:63%;background:var(--amber);"></div></div></div>
+</div>
 </div></body></html>

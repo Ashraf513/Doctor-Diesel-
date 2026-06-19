@@ -87,14 +87,63 @@ def predict_fault(
     raw_label = str(encoder.inverse_transform([fault_idx])[0])
     fault_type = FAULT_LABEL_MAP.get(raw_label, raw_label)
 
-    # Regressor trained on fault rows only; Normal severity is always 0
-    severity = 0.0 if fault_type == "Normal" else float(reg.predict(row_transformed)[0])
+    # Regressor trained on fault rows only; Normal severity is always 0.
+    # Clamp to >= 0: severity is a percentage, and the regressor can extrapolate
+    # slightly below zero for a low-severity fault. A negative value must never
+    # propagate — downstream display/urgency logic treats "0" as "no fault", so an
+    # un-clamped negative could mask a genuinely classified fault.
+    if fault_type == "Normal":
+        severity = 0.0
+    else:
+        severity = max(0.0, float(reg.predict(row_transformed)[0]))
 
     return {
         "fault_type": fault_type,
         "confidence": round(confidence, 4),
         "severity": round(severity, 4),
     }
+
+
+def predict_fault_batch(
+    raw_rows: np.ndarray,
+    pipeline,
+    clf,
+    reg,
+    encoder,
+) -> list[dict]:
+    """Vectorized batch inference — one transform/classify/regress pass over all rows.
+
+    Equivalent to calling :func:`predict_fault` per row but ~Nx faster: a single
+    ``pipeline.transform`` + ``predict_proba`` + ``reg.predict`` over the whole
+    ``(N, F)`` matrix instead of N separate sklearn/xgboost calls. Per-row results
+    match :func:`predict_fault`, including the Normal short-circuit — the regressor
+    runs on every row for speed, but its output for Normal rows is discarded and
+    severity forced to 0.0 (a Normal row is out-of-distribution for the regressor,
+    so its value must never be returned).
+    """
+    rows_2d = np.asarray(raw_rows, dtype=np.float32)
+    if rows_2d.ndim == 1:
+        rows_2d = rows_2d.reshape(1, -1)
+
+    transformed = pipeline.transform(rows_2d)
+    proba = clf.predict_proba(transformed)
+    fault_indices = np.asarray(proba).argmax(axis=1)
+    confidences = np.asarray(proba).max(axis=1)
+    raw_labels = encoder.inverse_transform(fault_indices)
+    fault_types = [FAULT_LABEL_MAP.get(str(lbl), str(lbl)) for lbl in raw_labels]
+    severities = np.maximum(0.0, np.asarray(reg.predict(transformed), dtype=float))
+
+    results: list[dict] = []
+    for i, fault_type in enumerate(fault_types):
+        severity = 0.0 if fault_type == "Normal" else float(severities[i])
+        results.append(
+            {
+                "fault_type": fault_type,
+                "confidence": round(float(confidences[i]), 4),
+                "severity": round(severity, 4),
+            }
+        )
+    return results
 
 
 if __name__ == "__main__":

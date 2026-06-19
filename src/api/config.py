@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     # (src/rag/generate.py reads STRUCTURED_OUTPUT_ENABLED directly to stay
     # independent of the api layer).
     structured_output_enabled: bool = False
+    # When true (default), /predict and /diagnose accept a free-form string of
+    # sensor values and, if plain numeric parsing fails, ask the Anthropic
+    # provider to extract the ordered numbers. Set FEATURE_PARSE_LLM_ENABLED=false
+    # to keep deterministic parsing but disable the LLM fallback (messy input then
+    # returns 422). src.integration.feature_parse reads this env var directly to
+    # stay independent of the api layer.
+    feature_parse_llm_enabled: bool = True
 
     # ── Voice I/O (speech-to-text + text-to-speech via OpenAI) ────────────────
     # OFF by default; needs OPENAI_API_KEY too (see src/api/audio.audio_enabled).
@@ -61,6 +68,24 @@ class Settings(BaseSettings):
     # Naturally inert until the figure store is built (python -m src.rag.figures);
     # set FIGURES_ENABLED=false to force-disable even when the store exists.
     figures_enabled: bool = True
+    # Max diagrams attached to a single answer. Default 1: the manual reuses the
+    # same schematic across sections (different graphic_id/caption), so showing
+    # more than one often surfaces near-identical revisions. Raise (e.g. 2) to
+    # allow multiple distinct diagrams per answer.
+    figures_max: int = 1
+
+    # ── Web-search fallback for the unified /assistant endpoint ───────────────
+    # OFF by default. When true (and ANTHROPIC_API_KEY is set), a question the
+    # Perkins manual doesn't cover falls back to Claude's server-side web_search
+    # tool, citing external URLs. src/rag/web_search.py reads this env var
+    # directly to keep the rag layer independent of the api layer.
+    web_search_enabled: bool = False
+    # Minimum top-chunk cosine similarity for a /assistant question to count as
+    # "covered" by the manual; below it the answer falls back to web search.
+    # Heuristic — tune against real retrieval scores from the eval harness.
+    # src/integration/router.py reads this env var directly (rag/integration layers
+    # stay independent of the api layer).
+    assistant_min_manual_score: float = 0.3
 
     # ── Agentic tool-calling entry point (POST /agent/ask) ────────────────────
     # Off by default. When true (and the RAG store + ANTHROPIC_API_KEY are
@@ -73,6 +98,11 @@ class Settings(BaseSettings):
 
     # ── API behaviour ─────────────────────────────────────────────────────────
     rate_limit_enabled: bool = True
+    # Shared storage backend for rate-limit counters. Empty = in-memory (correct
+    # only for a single worker process). For multi-worker / multi-instance
+    # deployments set a shared URI (e.g. "redis://localhost:6379") so the limit is
+    # enforced across all workers instead of per-process. Passed straight to slowapi.
+    rate_limit_storage_uri: str = ""
     cors_allowed_origins: str = "*"
 
     # ── Email alerts ──────────────────────────────────────────────────────────
