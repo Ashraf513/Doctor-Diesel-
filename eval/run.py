@@ -612,7 +612,7 @@ def write_html_report(
     p("<title>Doctor-Diesel · Eval Report</title>")
     p(f'<style>{_HTML_CSS}</style></head><body><div class="container">')
     p("<h1>Doctor-Diesel — Evaluation Report</h1>")
-    p('<p class="subtitle">Diesel Predictive Maintenance · SE Factory Project 8 · AIE</p>')
+    p('<p class="subtitle">Diesel Predictive Maintenance · SE Factory Final Project · AIE</p>')
     p(
         '<div class="caveat">'
         "<strong>Synthetic-data caveat:</strong> dataset is physics-based simulation, not real sensor recordings. "

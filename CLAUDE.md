@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**Diesel Predictive Maintenance (SE Factory Project 8)**
+**Diesel Predictive Maintenance (SE Factory Final Project)**
 ML fault diagnosis + RAG-based safe repair retrieval for diesel engines.
 The thesis: predict what fault an engine has and how severe it is → retrieve the correct OEM repair procedure.
 

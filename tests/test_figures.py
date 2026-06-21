@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.rag.figures import (
+    _caption_key,
     _parse_page_captions,
     _ref_from_fig,
     figures_for_sections,
@@ -146,6 +147,33 @@ def test_match_figures_respects_limit():
     store = _mock_store([_INDEX[0]], [0.1])
     out = match_figures("fuel pump", ["Engine Wiring"], _INDEX, store=store, limit=1)
     assert len(out) == 1
+
+
+def test_caption_key_collapses_filler_but_keeps_distinguishers():
+    # Slightly different wording for the SAME schematic → identical fingerprint.
+    assert _caption_key("Schematic for the fuel injection pump and ECM power supply") == _caption_key(
+        "Schematic for the fuel injection pump and the ECM power supply"
+    )
+    # Genuinely different diagrams (left vs right) must NOT collapse.
+    assert _caption_key("1104 typical example of left side sensor locations") != _caption_key(
+        "1104 typical example of right side sensor locations"
+    )
+    # Empty caption fingerprints to "" so uncaptioned figures never merge by caption.
+    assert _caption_key("") == ""
+
+
+def test_match_figures_collapses_near_identical_captions():
+    # Same schematic reused across sections: different graphic_id, caption differs
+    # only by a filler word. With limit > 1 these must collapse to one figure so
+    # we show distinct diagrams, not near-identical revisions.
+    a = {**_INDEX[0], "graphic_id": "g010", "image_file": "g010.jpg",
+         "caption": "Schematic for the fuel injection pump and ECM power supply"}
+    b = {**_INDEX[0], "graphic_id": "g011", "image_file": "g011.jpg",
+         "caption": "Schematic for the fuel injection pump and the ECM power supply"}
+    store = _mock_store([a, b], [0.1, 0.12])  # both clear the 0.35 floor
+    out = match_figures("fuel pump schematic", [], _INDEX, store=store, limit=3)
+    assert len(out) == 1
+    assert out[0]["graphic_id"] == "g010"  # the higher-scored one is kept
 
 
 def test_match_figures_no_store_uses_section_only():

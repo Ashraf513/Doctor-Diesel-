@@ -1,6 +1,6 @@
 # Diesel Engine Predictive Maintenance
 
-**SE Factory Project 8** — ML fault diagnosis + RAG-based safe repair retrieval for diesel engines.
+**SE Factory Final Project** — ML fault diagnosis + RAG-based safe repair retrieval for diesel engines.
 
 **Thesis:** predict what fault an engine has and how severe it is → retrieve the correct OEM repair procedure from the Perkins 1104E/1106E troubleshooting manual.
 

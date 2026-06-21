@@ -1,7 +1,7 @@
 # Diesel Predictive Maintenance — Master Build Plan
 
 **Owner:** Ashraf Bou Hamdan
-**Project:** ML fault diagnosis + RAG safe-repair retrieval (SE Factory Project 8 / capstone)
+**Project:** ML fault diagnosis + RAG safe-repair retrieval (SE Factory Final Project / capstone)
 **Window:** ~14 days, 6–8 hrs/day
 **North star:** Impress recruiters & instructors by making *engineering judgment* visible — not by chasing accuracy. The eval harness and the working predict→fix loop are the headline.
 
@@ -126,7 +126,7 @@ Layer 6  Deploy & Story     (Docker, FastAPI, observability, CV/demo)
 **Decision:** is DL in scope? (It satisfies the Week 7 "DL vs classical" signal — worth it if Phase 2 is on schedule.)
 - **Option A (recommended):** small MLP on the 84 features. Cleanest DL story for tabular/spectral data.
 - Option B: 1D-CNN treating the harmonic sequence as a signal — stronger *narrative* (you're respecting the signal structure) but more work.
-- Option C (fallback): skip DL, note it as planned. Project 8 only requires one ML component; ML-only still passes. **Don't let DL sink the timeline.**
+- Option C (fallback): skip DL, note it as planned. The final project only requires one ML component; ML-only still passes. **Don't let DL sink the timeline.**
 
 **Build:** PyTorch model, same splits, same eval. The deliverable is the **honest comparison**, including if the classical model wins (it often does on tabular — saying so is a senior signal).
 

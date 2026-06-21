@@ -28,6 +28,10 @@ services:
       - ./data/feedback.jsonl:/app/data/feedback.jsonl
       - ./data/uncertain_queue.jsonl:/app/data/uncertain_queue.jsonl
       - ./data/fault_section_map.json:/app/data/fault_section_map.json:ro
+      # Manual figures index — required for diagrams (figures_index.json) to load
+      # at startup. data/manual is .dockerignore'd and not baked into the image, so
+      # without this mount /ask and /diagnose return no figures.
+      - ./data/manual:/app/data/manual:ro
       - ./src/api/static:/app/src/api/static:ro
     healthcheck:
       # /health is the liveness probe (process up). /health/ready would cause
