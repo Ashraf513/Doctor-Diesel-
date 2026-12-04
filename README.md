@@ -56,22 +56,21 @@ Model Context Protocol), and `src/llm/` (Anthropic/OpenAI clients with provider 
 
 | Model | Macro-F1 | Severity RMSE | Notes |
 |-------|----------|---------------|-------|
-| Random Forest | 1.000 | 0.27% | Classical baseline |
-| **XGBoost** | **1.000** | **0.26%** | Best classical |
-| 1D-CNN | 0.975 | 0.62% | Harmonic A_k/P_k channels |
-| MLP | 0.900 | 1.10% | Multi-task shared backbone |
+| Random Forest | 1.000 | 0.62% | Classical baseline |
+| **XGBoost** | **0.996** | **0.41%** | Deployed model |
+| 1D-CNN | 0.959 | 0.88% | Harmonic A_k/P_k channels |
+| MLP | 0.894 | 1.09% | Multi-task shared backbone |
 | Published RF | — | 0.10% | All-rows scope (paper) |
 
-**Verdict — when to pick which:**
-- **Production (clean signal):** XGBoost — perfect F1, lowest RMSE, fastest inference, no GPU.
-- **Noisy / real-sensor data:** 1D-CNN — the harmonic inductive bias helps when signal separation degrades. Closes the F1 gap vs trees under noise.
-- **MLP:** loses to both on this dataset; useful as a DL ablation to confirm the CNN's structural bias earns its keep.
+Scores are on 525 held-out rows of clean (60 dB) simulated data. RMSE is on fault-only rows.
 
-> **RMSE note:** published baseline computed over ALL rows including Normal (severity=0), which trivially reduces RMSE. Our eval runs on **fault-only rows** — the harder, honest scope. See `src/ml/models/comparison_table.json` `_analysis_notes`.
+**Limitations:**
+- **Best-case split:** many test rows are near-copies of training rows, so these scores are optimistic.
+- **Noise:** XGBoost macro-F1 drops to 0.58 at 30 dB and 0.03 at 15 dB and below (`python -m src.ml.eval_robustness`).
+- **Severity:** over all rows, the published baseline's scope, our RMSE is 0.40%, about 4x the published 0.10%.
+- **Repair guidance:** AI-written steps are not always in the manual (LLM-judge faithfulness 3.0/5), so check them against the retrieved sections.
 
-> **F1 note:** F1=1.0 for tree models is expected on synthetic 60 dB data with clean signal separation. Real-world noise would reduce this, where the CNN's harmonic bias would likely narrow the gap.
-
-Retrieval (ChromaDB dense, all-MiniLM-L6-v2): hit@1=100%, hit@3=100%, MRR=1.0 across all 3 fault types.
+Retrieval (ChromaDB dense, all-MiniLM-L6-v2): hit@1=77%, hit@3=87%, MRR=0.83 on 30 hand-labelled queries.
 
 Full report: `python -m eval.run` → `reports/eval_report.md`
 

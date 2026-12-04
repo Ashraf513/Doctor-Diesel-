@@ -19,11 +19,14 @@ _tmp_audit = Path(tempfile.gettempdir()) / "diesel_auth_test_audit.jsonl"
 os.environ["USERS_DB_PATH"] = str(_tmp_db)
 os.environ["AUDIT_LOG_PATH"] = str(_tmp_audit)
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from src.api.auth import create_access_token, hash_password, verify_password
 from src.api.db import create_user, get_user_by_username, init_db
 from src.api.main import app
+
+# Yesterday (UTC): the admin endpoints only count recent entries.
+_DAY = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -525,14 +528,14 @@ def test_admin_stats_aggregates_correctly(client):
     audit_path = Path(os.environ["AUDIT_LOG_PATH"])
     entries = [
         {
-            "timestamp": "2026-06-14T10:00:00Z",
+            "timestamp": f"{_DAY}T10:00:00Z",
             "endpoint": "/predict",
             "fault_type": "Normal",
             "latency_ms": 50.0,
             "role": "operator",
         },
         {
-            "timestamp": "2026-06-14T11:00:00Z",
+            "timestamp": f"{_DAY}T11:00:00Z",
             "endpoint": "/diagnose",
             "fault_type": "Fuel",
             "latency_ms": 120.0,
@@ -550,7 +553,7 @@ def test_admin_stats_aggregates_correctly(client):
     assert body["fault_distribution"]["Fuel"] == 1
     assert body["fault_distribution"]["Normal"] == 1
     assert body["avg_latency_ms"] == 85.0
-    assert body["daily_counts"]["2026-06-14"] == 2
+    assert body["daily_counts"][_DAY] == 2
 
 
 def test_admin_stats_requires_manager_role(client):

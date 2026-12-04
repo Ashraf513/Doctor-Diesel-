@@ -65,7 +65,7 @@
     a, button, summary { -webkit-tap-highlight-color: transparent; }
 
     /* ── Nav ── */
-    nav {
+    nav:not(.footer-links) {
       position: fixed;
       top: 0; left: 0; right: 0;
       z-index: 200;
@@ -366,6 +366,7 @@
     .pipeline-arrow { color: var(--border); font-size: 22px; text-align: center; }
 
     .pipeline-card {
+      align-self: stretch;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
@@ -1036,11 +1037,11 @@
 
     /* ── Responsive ── */
     @media (max-width: 980px) {
-      nav { padding: 0 24px; }
+      nav:not(.footer-links) { padding: 0 24px; }
       section { padding: 76px 28px; }
     }
     @media (max-width: 780px) {
-      nav { padding: 0 18px; }
+      nav:not(.footer-links) { padding: 0 18px; }
       .nav-toggle { display: flex; }
       .nav-links {
         position: absolute;
@@ -1074,7 +1075,7 @@
       #page-footer { padding: 24px 20px; flex-direction: column; align-items: flex-start; }
     }
     @media (max-width: 480px) {
-      nav { padding: 0 14px; height: 56px; }
+      nav:not(.footer-links) { padding: 0 14px; height: 56px; }
       .nav-logo { font-size: 14px; }
       .nav-cta { padding: 6px 12px; }
       section { padding: 52px 16px; }
@@ -1136,7 +1137,7 @@
     <h1 class="hero-title">Doctor-Diesel</h1>
     <p class="hero-subtitle">AI-Powered Diesel Engine Fault Diagnosis</p>
     <p class="hero-desc">
-      Predict fault type and severity from 84 acoustic sensor readings, then retrieve the exact OEM repair procedure from the Perkins 1104E/1106E service manual — end-to-end, automatically.
+      Predict fault type and severity from 84 simulated engine sensor features, then find the matching troubleshooting sections in the Perkins 1104E/1106E manual.
     </p>
     <div class="hero-cta-group">
       <a href="#app" class="btn-cta primary">⚡ Launch Diagnosis</a>
@@ -1145,13 +1146,13 @@
 
     <div class="stats-strip">
       <div class="stat-item">
-        <div class="stat-num">100%</div>
+        <div class="stat-num">99.6%</div>
         <div class="stat-label">Fault Classification F1</div>
         <div class="stat-note">physics-based simulation data</div>
       </div>
       <div class="stat-item">
         <div class="stat-num">3,500</div>
-        <div class="stat-label">Training Samples</div>
+        <div class="stat-label">Simulated Samples</div>
       </div>
       <div class="stat-item">
         <div class="stat-num">84</div>
@@ -1172,7 +1173,7 @@
       <div class="section-tag">How It Works</div>
       <h2 class="section-title">From raw sensor signals<br>to actionable repair guidance</h2>
       <p class="section-desc">
-        A two-stage AI pipeline: ML classifies the fault and estimates severity; RAG retrieves the manufacturer's safe repair procedure. Together they form a closed predict-to-fix loop.
+        A two-stage AI pipeline: ML classifies the fault and estimates severity; RAG finds the matching sections of the manufacturer's manual. Together they take you from prediction to repair guidance.
       </p>
     </div>
 
@@ -1181,37 +1182,37 @@
         <div class="pipeline-num">01 · SENSE</div>
         <div class="pipeline-icon">📡</div>
         <div class="pipeline-title">84 Sensor Features</div>
-        <div class="pipeline-text">Cylinder pressure and torsional vibration harmonics extracted from acoustic emission signals at 2,500 RPM — the full signal profile of a running diesel engine.</div>
+        <div class="pipeline-text">Cylinder pressure and torsional vibration features from a physics-based simulation of a diesel engine at 2,500 RPM.</div>
       </div>
       <div class="pipeline-arrow">→</div>
       <div class="pipeline-card">
         <div class="pipeline-num">02 · PREDICT</div>
         <div class="pipeline-icon">🤖</div>
         <div class="pipeline-title">ML Fault Diagnosis</div>
-        <div class="pipeline-text">Random Forest and XGBoost classify the fault type (Normal / Intake / Compression / Fuel) and regress severity (0–51%). Confidence score included in every result.</div>
+        <div class="pipeline-text">XGBoost classifies the fault type (Normal / Intake / Compression / Fuel) and estimates severity, where 100% is the worst simulated fault. Confidence score included in every result.</div>
       </div>
       <div class="pipeline-arrow">→</div>
       <div class="pipeline-card">
         <div class="pipeline-num">03 · REPAIR</div>
         <div class="pipeline-icon">📖</div>
         <div class="pipeline-title">OEM Manual Retrieval</div>
-        <div class="pipeline-text">RAG retrieves the exact troubleshooting steps from the Perkins 1104E/1106E service manual. Every repair step is grounded in the source — no invented procedures.</div>
+        <div class="pipeline-text">RAG retrieves matching troubleshooting sections from the Perkins 1104E/1106E manual, and AI drafts repair guidance from them. Check each step against the manual.</div>
       </div>
     </div>
 
     <div class="rag-highlight">
       <div class="rag-text">
-        <h3>Grounded Repair Guidance</h3>
-        <p>When a fault is detected, the system retrieves the exact troubleshooting section from the Perkins 1104E and 1106E Engines service manual using Retrieval-Augmented Generation.</p>
-        <p>Every repair step is grounded in the source document. Each result includes the section title, a relevance score, and an excerpt so you can verify the source directly.</p>
+        <h3>Repair Guidance You Can Check</h3>
+        <p>When a fault is detected, the system searches the Perkins 1104E and 1106E troubleshooting manual for matching sections using Retrieval-Augmented Generation.</p>
+        <p>AI-written guidance can include steps that are not in the manual, so each result shows the section title, a relevance score, and an excerpt to check it against.</p>
       </div>
       <div class="rag-demo">
         <div class="rag-demo-label">Example RAG Output</div>
-        <div class="rag-demo-query">Fault: Compression · Severity: 38% · Urgency: HIGH</div>
+        <div class="rag-demo-query">Fault: Compression · Severity: 50% · Urgency: HIGH</div>
         <div class="rag-demo-result">
-          <div class="rag-demo-result-title">Retrieved: "Loss of Power — Compression Check"</div>
-          <div class="rag-demo-result-text">Check valve clearances. Perform a compression test on each cylinder. If compression is below specification, inspect piston rings and cylinder liners for wear or damage...</div>
-          <div class="rag-demo-source">📄 Perkins 1104E/1106E Manual · score 0.921</div>
+          <div class="rag-demo-result-title">Retrieved: "Noise Coming from Cylinder"</div>
+          <div class="rag-demo-result-text">Probable Causes: Fuel quality, Fuel injection nozzles, Valve lash. Recommended Actions: Check the fuel quality...</div>
+          <div class="rag-demo-source">📄 Perkins 1104E/1106E Manual · score 0.536</div>
         </div>
       </div>
     </div>
@@ -1369,11 +1370,11 @@
 <input type="file" id="file-input" />
 
 <script>
-// Reference samples — one verified row per fault class (from 0 dB dataset)
-const SAMPLE_NORMAL      = [0.7865113970236974,0.6225326555223657,0.6319266510546111,0.6180727632007391,0.6706512385496817,0.7861657240297816,0.8440326915731918,0.8919166464307009,0.9394351542291124,0.8347680403205697,0.9405675461080738,0.9189355580503812,0.0,0.0438931297709923,0.0877862595419847,0.1316793893129771,0.1736641221374045,0.2175572519083969,0.2614503816793893,0.3053435114503817,0.3473282442748091,0.3912213740458015,0.4351145038167939,0.4790076335877862,0.5209923664122138,0.5648854961832062,0.6087786259541985,0.6526717557251909,0.6946564885496183,0.7385496183206107,0.7824427480916031,0.8263358778625954,0.8683206106870229,0.9122137404580152,0.9561068702290076,1.0,0.0433201545173838,0.0284280743679971,0.1683244768329553,0.0567170904446627,0.1762469284811584,0.5040210846627264,0.1669044418337258,0.0514161282528757,0.0629061169621357,0.0416175075170796,0.331963688464521,0.9265985361064744,0.0454608166222219,0.0108998067950734,0.1888347403536249,0.0166079138282355,0.0240509634321721,0.1434797855068921,0.0123776647577287,0.0592194490202531,0.0320833140741452,0.0200560121463942,0.0494871854405173,0.0697720780539201,0.6504525817783879,0.0854855577825791,0.1935678566418834,0.5607234341449672,0.0086470397157228,0.3363155856843377,0.9503630422437418,0.7137961158095921,0.0640570853120694,0.2046733277753255,0.9455789047073888,0.263485814805394,0.5142791360845018,0.9355543638038584,0.6336412801898423,0.6386899538030114,0.437852144884168,0.4016100291343551,0.6524710916069321,0.7351039771714808,0.7493098355052605,0.8448361019884896,0.470156184272431,0.0828281460941206];
-const SAMPLE_INTAKE      = [0.6482297201079695,0.6423718555200801,0.6068169838290209,0.6861013354772806,0.6987719691214813,0.6545758924690054,0.78757378198834,0.825772463717706,0.8928220556923684,0.8707776722721214,0.9250228594539528,0.8298631691493201,0.0,0.0438931297709923,0.0877862595419847,0.1316793893129771,0.1736641221374045,0.2175572519083969,0.2614503816793893,0.3053435114503817,0.3473282442748091,0.3912213740458015,0.4351145038167939,0.4790076335877862,0.5209923664122138,0.5648854961832062,0.6087786259541985,0.6526717557251909,0.6946564885496183,0.7385496183206107,0.7824427480916031,0.8263358778625954,0.8683206106870229,0.9122137404580152,0.9561068702290076,1.0,0.0371363191332549,0.0409696713943876,0.204126101257502,0.0583347827093596,0.1890062380453516,0.5097813881277469,0.1152165573870265,0.0420274885996005,0.0269036592041779,0.0406172927184685,0.3455859237607424,0.8813839120424153,0.0396871700967698,0.0086764523371784,0.1645738825384399,0.0495927139057536,0.0165198322763697,0.1238569205920563,0.0579003925267477,0.0145806044172707,0.0278689802193066,0.0086942537917409,0.034512391653923,0.0307890539386195,0.6775504161587844,0.1878882200072741,0.2684116152757645,0.7019255697711997,0.0305122387039669,0.3521609348931635,0.9231276083583484,0.5432009665789215,0.2078331265819815,0.1242883596592707,0.9995670705238248,0.2739570671321248,0.5807274454039597,0.8216153956727985,0.7073732461413146,0.7994584401135727,0.6407587471747913,0.3497552087815442,0.8267050614523451,0.3568591109798668,0.6309032080907537,0.9438117298310984,0.0329009541501307,0.3031571251196753];
-const SAMPLE_FUEL        = [0.6193560283493086,0.7331235080629678,0.7166107302105079,0.7414801979834096,0.6854486269014004,0.8338857921257519,0.8485051504968506,0.8649827021242121,0.9162438455023802,0.8956038659782802,0.8512796051422501,0.913114730199368,0.0,0.0438931297709923,0.0877862595419847,0.1316793893129771,0.1736641221374045,0.2175572519083969,0.2614503816793893,0.3053435114503817,0.3473282442748091,0.3912213740458015,0.4351145038167939,0.4790076335877862,0.5209923664122138,0.5648854961832062,0.6087786259541985,0.6526717557251909,0.6946564885496183,0.7385496183206107,0.7824427480916031,0.8263358778625954,0.8683206106870229,0.9122137404580152,0.9561068702290076,1.0,0.0451547401502692,0.0276765992871691,0.2058785716475487,0.0764170119712943,0.1851778877693125,0.5248719834030258,0.1400964787213145,0.0772670145267289,0.0526811304312454,0.0790149406339199,0.3567191332186362,0.9484908086776316,0.0970263292333878,0.0257983034550357,0.1791984915141949,0.0122587911979706,0.0037982514836464,0.1520321646395745,0.0349159127053626,0.0226185143616612,0.027475425162047,0.0370894186908279,0.0307015587438272,0.0528208106044976,0.8313414139856182,0.395335481417813,0.2612787931133574,0.7736379610252992,0.0069500654097544,0.3639042120903873,0.9445419316032928,0.6705507548649244,0.1989576890259066,0.211061431859963,0.988989677161876,0.250961793639764,0.5926087622017118,0.8747730235593804,0.6926474078930032,0.3349457607463103,0.5381140911086622,0.3996436010269435,0.9282755636998544,0.4866648220332878,0.4670253937847932,0.863295662457368,0.2546865913786365,0.1660515008083004];
-const SAMPLE_COMPRESSION = [0.664626362953769,0.7166844147659884,0.6921619221173847,0.829631103861231,0.7575289051405364,0.7349543936142248,0.8598093351752122,0.9678331806932609,0.9194252638968466,0.8254829369952755,0.9066448137678365,0.8458407516822607,0.0,0.0438931297709923,0.0877862595419847,0.1316793893129771,0.1736641221374045,0.2175572519083969,0.2614503816793893,0.3053435114503817,0.3473282442748091,0.3912213740458015,0.4351145038167939,0.4790076335877862,0.5209923664122138,0.5648854961832062,0.6087786259541985,0.6526717557251909,0.6946564885496183,0.7385496183206107,0.7824427480916031,0.8263358778625954,0.8683206106870229,0.9122137404580152,0.9561068702290076,1.0,0.0218648121480572,0.0197379470211095,0.1778927869794942,0.051227123825552,0.2146221286824276,0.4708680355384335,0.1340068735004466,0.0354554459800146,0.0493123011982856,0.0420625848426545,0.3665350248842265,0.9540423949323836,0.0374901261356425,0.0466438080347198,0.1734850906237689,0.0298312126657088,0.0183071942047206,0.1189067895969697,0.02505741602098,0.0280526856750748,0.0325760547994065,0.031508121694902,0.0398497952907993,0.0211140480359445,0.6185421984285638,0.1026451781906348,0.2203726507954405,0.5535288671466472,0.0067342803666736,0.3324028819678966,0.9086455462236572,0.491631032063817,0.178976426171059,0.0320283724287911,0.9949889382681156,0.2497330103791512,0.680732002119888,0.9331947975527728,0.7172587622810801,0.6832353661549642,0.9803539021730024,0.4115981844592966,0.8561101071727802,0.1120669420520186,0.7577232028579353,0.0445044218658767,0.4394377218868536,0.3128140617379941];
+// Reference samples — median-severity row per fault class from the held-out 60 dB test split
+const SAMPLE_NORMAL      = [0.987175464630127,0.9872605204582214,0.9872784614562988,0.9869201183319092,0.9870253801345825,0.9866783618927002,0.9715456366539001,0.9977152943611145,0.9976704120635986,0.9967029690742493,0.997314453125,0.9974251389503479,0.0,0.043893128633499146,0.08778625726699829,0.13167938590049744,0.1736641228199005,0.21755725145339966,0.2614503800868988,0.30534350872039795,0.347328245639801,0.39122137427330017,0.4351145029067993,0.47900763154029846,0.5209923386573792,0.5648854970932007,0.6087786555290222,0.652671754360199,0.694656491279602,0.7385495901107788,0.7824427485466003,0.8263359069824219,0.8683205842971802,0.9122137427330017,0.9561068415641785,1.0,0.03391560912132263,0.01078606303781271,0.18633033335208893,0.04448443278670311,0.21185235679149628,0.520662248134613,0.14591653645038605,0.04983171820640564,0.053622860461473465,0.05700302869081497,0.36981168389320374,0.9681597352027893,0.0493895597755909,0.008670142851769924,0.17507654428482056,0.02412363886833191,0.010228508152067661,0.15069788694381714,0.0349435955286026,0.023084208369255066,0.021997980773448944,0.005552166141569614,0.01882527582347393,0.032334811985492706,0.7138760089874268,0.23685914278030396,0.23428694903850555,0.7577826380729675,0.015408704988658428,0.35415342450141907,0.9273829460144043,0.7752199172973633,0.18941478431224823,0.19024865329265594,0.980262279510498,0.2577798068523407,0.6037256717681885,0.7535517811775208,0.6946719884872437,0.789543092250824,0.940525472164154,0.3961946666240692,0.8514389991760254,0.5429700613021851,0.9093985557556152,0.7509912252426147,0.4359925389289856,0.04498517885804176];
+const SAMPLE_INTAKE      = [0.5062907338142395,0.5063797831535339,0.5062515139579773,0.5062012672424316,0.5065751075744629,0.5063039660453796,0.47638314962387085,0.4950023293495178,0.49498143792152405,0.4941388964653015,0.4948770999908447,0.4950433075428009,0.0,0.043893128633499146,0.08778625726699829,0.13167938590049744,0.1736641228199005,0.21755725145339966,0.2614503800868988,0.30534350872039795,0.347328245639801,0.39122137427330017,0.4351145029067993,0.47900763154029846,0.5209923386573792,0.5648854970932007,0.6087786555290222,0.652671754360199,0.694656491279602,0.7385495901107788,0.7824427485466003,0.8263359069824219,0.8683205842971802,0.9122137427330017,0.9561068415641785,1.0,0.027913426980376244,0.009389148093760014,0.14400936663150787,0.03277680277824402,0.15535512566566467,0.3755190074443817,0.1030421108007431,0.034090910106897354,0.036161500960588455,0.03751183673739433,0.24604882299900055,0.6458868980407715,0.03306875750422478,0.005436743143945932,0.11788012087345123,0.01620885729789734,0.007354062981903553,0.10698066651821136,0.024457726627588272,0.01591220498085022,0.016939722001552582,0.003691938007250428,0.014962823130190372,0.027027491480112076,0.7112419605255127,0.2629988193511963,0.24433305859565735,0.7760040163993835,0.01124494057148695,0.3251163959503174,0.8940404653549194,0.8044546842575073,0.22401133179664612,0.21420753002166748,0.9583351612091064,0.274234801530838,0.6162872910499573,0.7763862013816833,0.7007049918174744,0.7535672187805176,0.9174180626869202,0.43264809250831604,0.8959898948669434,0.592078447341919,0.8405691385269165,0.6786943674087524,0.5108106136322021,0.13924676179885864];
+const SAMPLE_FUEL        = [0.9899172186851501,0.9897838830947876,0.9986185431480408,0.9894936084747314,0.9895893931388855,0.9897635579109192,0.97359699010849,0.9998048543930054,0.8944829106330872,0.9989489912986755,0.9997578263282776,0.9998791813850403,0.0,0.043893128633499146,0.08778625726699829,0.13167938590049744,0.1736641228199005,0.21755725145339966,0.2614503800868988,0.30534350872039795,0.347328245639801,0.39122137427330017,0.4351145029067993,0.47900763154029846,0.5209923386573792,0.5648854970932007,0.6087786555290222,0.652671754360199,0.694656491279602,0.7385495901107788,0.7824427485466003,0.8263359069824219,0.8683205842971802,0.9122137427330017,0.9561068415641785,1.0,0.015273557975888252,0.04728228971362114,0.2464982271194458,0.0825444757938385,0.1965782344341278,0.5145465731620789,0.16390733420848846,0.04855630546808243,0.0632585734128952,0.034411054104566574,0.36615607142448425,0.9649533033370972,0.04799295589327812,0.008892667479813099,0.17907777428627014,0.01955830305814743,0.008521279320120811,0.15245704352855682,0.031542256474494934,0.024964403361082077,0.022266969084739685,0.005134532228112221,0.01832597143948078,0.03372472897171974,0.39108219742774963,0.7502157092094421,0.22636543214321136,0.9748778343200684,0.0566374845802784,0.3538602292537689,0.9113326668739319,0.6049729585647583,0.19622911512851715,0.1491347700357437,0.9852823615074158,0.25269490480422974,0.6042722463607788,0.6661800146102905,0.7004222273826599,0.7146850824356079,0.89933180809021,0.4044415056705475,0.8652089238166809,0.5651459097862244,0.9136281609535217,0.7181432843208313,0.45266449451446533,0.050806693732738495];
+const SAMPLE_COMPRESSION = [0.9896432757377625,0.9894019365310669,0.989622175693512,0.9899008870124817,0.9893438816070557,0.5485519170761108,0.9736510515213013,0.9999220967292786,0.9998910427093506,0.9989205002784729,0.9997595548629761,0.6955198645591736,0.0,0.043893128633499146,0.08778625726699829,0.13167938590049744,0.1736641228199005,0.21755725145339966,0.2614503800868988,0.30534350872039795,0.347328245639801,0.39122137427330017,0.4351145029067993,0.47900763154029846,0.5209923386573792,0.5648854970932007,0.6087786555290222,0.652671754360199,0.694656491279602,0.7385495901107788,0.7824427485466003,0.8263359069824219,0.8683205842971802,0.9122137427330017,0.9561068415641785,1.0,0.02703145146369934,0.04197884723544121,0.12478862702846527,0.13474483788013458,0.149227112531662,0.47553807497024536,0.1549842208623886,0.09623461216688156,0.044245630502700806,0.14073722064495087,0.3015187680721283,0.8643900752067566,0.034298863261938095,0.02506665512919426,0.165911003947258,0.03263721615076065,0.011760994791984558,0.13934120535850525,0.020104894414544106,0.03726831451058388,0.01971881091594696,0.009829816408455372,0.01627192832529545,0.03401957452297211,0.8164957165718079,0.16077938675880432,0.2737516462802887,0.5084844827651978,0.09927859157323837,0.371978223323822,0.8921941518783569,0.662912905216217,0.3448992967605591,0.18517445027828217,0.8139035701751709,0.2584150433540344,0.5893070697784424,0.8223472237586975,0.674785315990448,0.9093846082687378,0.9378997087478638,0.4050728678703308,0.7883184552192688,0.5767408013343811,0.934177815914154,0.8534200191497803,0.3310796022415161,0.10822385549545288];
 
 let authToken = null;
 let currentUser = null;
@@ -1687,7 +1688,7 @@ async function askAssistant(text, lower) {
     return;
   }
   removeTyping();
-  const answerBubble = addMsg('bot', result.answer);
+  const answerBubble = addMsg('bot', `<div style="white-space:pre-wrap">${mdLite(result.answer)}</div>`, true);
   attachHearButton(answerBubble, result.answer);   // 🔊 "Hear" on every text answer
   if (result.sources && result.sources.length) {
     addMsg('bot', `📖 Sources: ${result.sources.join(', ')}`);
@@ -1736,10 +1737,10 @@ function respondToQuestion(lower) {
   }
   if (/\b(severity|how severe|sev)\b/.test(lower)) {
     addMsg('bot',
-      'Severity is expressed as a percentage (0–51%). It represents the magnitude of the fault signal:\n\n' +
-      '• 0–15% → low severity (GREEN bar)\n' +
-      '• 15–30% → moderate severity (AMBER bar)\n' +
-      '• 30%+ → high severity (RED bar)\n\n' +
+      'Severity is a score from 0 to 100%, where 100% is the worst fault in the simulated data (about 51% loss of intake pressure, compression ratio or injected fuel):\n\n' +
+      '• 0–30% → low severity (GREEN bar)\n' +
+      '• 30–60% → moderate severity (AMBER bar)\n' +
+      '• 60%+ → high severity (RED bar)\n\n' +
       'Severity combines with fault type to determine urgency: NONE / LOW / MEDIUM / HIGH.'
     );
     return;
@@ -1759,16 +1760,16 @@ function respondToQuestion(lower) {
     return;
   }
   if (/\b(sensor|feature|84|input|column|data|readings)\b/.test(lower)) {
-    addMsg('bot', 'The system uses 84 sensor features extracted from cylinder pressure and torsional vibration signals of a Perkins 1104E/1106E diesel engine at 2,500 RPM.\n\nPaste them as a JSON array: [0.97, 0.98, 0.96, …] (exactly 84 values).');
+    addMsg('bot', 'The system uses 84 sensor features extracted from cylinder pressure and torsional vibration signals of a simulated diesel engine at 2,500 RPM.\n\nPaste them as a JSON array: [0.97, 0.98, 0.96, …] (exactly 84 values).');
     return;
   }
   if (/\b(repair|fix|maintain|maintenance|how to fix|procedure|rag|manual|oem)\b/.test(lower)) {
-    addMsg('bot', 'When a fault is detected, I retrieve the exact OEM repair procedure from the Perkins 1104E/1106E troubleshooting manual using RAG (Retrieval-Augmented Generation).\n\nEvery repair step is grounded in the manual — I never invent procedures. Click "Use Fault Sample" to see a full diagnosis with retrieved manual sections.');
+    addMsg('bot', 'When a fault is detected, I retrieve the matching sections from the Perkins 1104E/1106E troubleshooting manual using RAG (Retrieval-Augmented Generation).\n\nAI-written guidance can include steps that are not in the manual, so check it against the sections shown. Click "Use Fault Sample" to see a full diagnosis with retrieved manual sections.');
     return;
   }
   if (/\b(error|problem|issue|not working|broken|fail|smoke|noise|vibrat|overheat|start|stall|misfire|rough)\b/.test(lower)) {
     addMsg('bot',
-      'To give you a precise diagnosis I need the 84 acoustic sensor feature values from your engine.\n\n' +
+      'To give you a precise diagnosis I need the 84 sensor feature values from your engine.\n\n' +
       'If you\'re describing symptoms without sensor data, here\'s a quick guide:\n' +
       '• Rough running / power loss → likely Intake or Fuel fault\n' +
       '• Excessive smoke → often Compression or Fuel fault\n' +
@@ -1839,7 +1840,7 @@ async function runIntro() {
   addTyping();
   await delay(1000);
   removeTyping();
-  addMsg('bot', 'I analyze 84 sensor readings and tell you the fault type, severity, and — when needed — the exact OEM repair procedure from the Perkins service manual.');
+  addMsg('bot', 'I analyze 84 sensor readings and tell you the fault type, severity, and — when needed — the matching sections of the Perkins troubleshooting manual.');
   await delay(600);
   addTyping();
   await delay(800);
@@ -2682,7 +2683,7 @@ async function sendVoiceQuestion(blob) {
 
   removeTyping();
   qBubble.textContent = result.question || '🎙️ (voice message)';   // show what we heard
-  const answerBubble = addMsg('bot', result.answer);
+  const answerBubble = addMsg('bot', `<div style="white-space:pre-wrap">${mdLite(result.answer)}</div>`, true);
   attachHearButton(answerBubble, result.answer);                   // replay on demand
   if (result.sources && result.sources.length) addMsg('bot', `📖 Sources: ${result.sources.join(', ')}`);
   if (result.figures && result.figures.length) addMsg('bot', renderFigures(result.figures), true);
@@ -2761,7 +2762,7 @@ function renderResult(r, features) {
   const sevRaw     = parseFloat((r.severity ?? 0).toFixed(1));
   const sevNorm    = Math.min(100, Math.round((sevRaw / 51) * 100));
   const sevCol     = sevColor(sevNorm);
-  const confPct    = Math.round((r.confidence ?? 0) * 100);
+  const confPct    = Math.floor((r.confidence ?? 0) * 1000) / 10;
 
   let html = `<div class="result-card">`;
   html += `<div class="result-row">
@@ -2770,14 +2771,14 @@ function renderResult(r, features) {
     ${r.urgency ? `<span class="urgency-chip ${urgClass}">${r.urgency}</span>` : ''}
   </div>`;
   html += `<div class="sev-wrap">
-    <span class="sev-label">Severity — ${sevRaw}%</span>
+    <span class="sev-label">Severity — ${sevNorm}%</span>
     <div class="sev-bar"><div class="sev-fill" style="width:${sevNorm}%;background:${sevCol};"></div></div>
   </div>`;
 
   if (r.repair_summary && r.fault_type !== 'Normal') {
     html += `<hr class="divider"/>`;
     html += `<div style="font-size:11px;color:var(--text-dim);margin-bottom:2px;">OEM Repair Guidance</div>`;
-    html += `<div class="repair-text">${escHtml(r.repair_summary)}</div>`;
+    html += `<div class="repair-text">${mdLite(r.repair_summary)}</div>`;
   } else if (r.fault_type === 'Normal') {
     html += `<div style="color:var(--green);font-size:12px;">✅ Engine operating within normal parameters — no repair action required.</div>`;
   }
@@ -2816,7 +2817,7 @@ function renderPredictResult(r, features) {
   const sevRaw  = parseFloat((r.severity ?? 0).toFixed(1));
   const sevNorm = Math.min(100, Math.round((sevRaw / 51) * 100));
   const sevCol  = sevColor(sevNorm);
-  const confPct = Math.round((r.confidence ?? 0) * 100);
+  const confPct = Math.floor((r.confidence ?? 0) * 1000) / 10;
 
   let html = `<div class="result-card">
     <div class="result-row">
@@ -2824,7 +2825,7 @@ function renderPredictResult(r, features) {
       <span class="conf">${confPct}% confidence</span>
     </div>
     <div class="sev-wrap">
-      <span class="sev-label">Severity — ${sevRaw}%</span>
+      <span class="sev-label">Severity — ${sevNorm}%</span>
       <div class="sev-bar"><div class="sev-fill" style="width:${sevNorm}%;background:${sevCol};"></div></div>
     </div>
     <div style="font-size:11px;color:var(--text-dim);">ML-only result (no RAG repair guidance). Use <em>Diagnose</em> for full analysis.</div>
@@ -2858,6 +2859,18 @@ function sevColor(pct) {
   if (pct < 30) return 'var(--green)';
   if (pct < 60) return 'var(--amber)';
   return 'var(--red)';
+}
+
+// Render the light markdown LLMs return (headings, bold, bullets). Escapes HTML first.
+function mdLite(str) {
+  return escHtml(str)
+    .replace(/^-{3,}\s*$/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^#{1,6}\s+(.*)$/gm, '<strong>$1</strong>')
+    .replace(/^(\s*)[*-]\s+/gm, '$1• ')
+    .replace(/\*(\S.*?)\*/g, '<em>$1</em>')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function escHtml(str) {
@@ -2907,7 +2920,7 @@ function reportModel(r, features) {
     who:      currentUser ? `${currentUser.username} (${currentUser.role})` : 'unknown',
     fault:    r.fault_type || 'Unknown',
     isNormal: r.fault_type === 'Normal',
-    confPct:  Math.round((r.confidence ?? 0) * 100),
+    confPct:  Math.floor((r.confidence ?? 0) * 1000) / 10,
     sevRaw, sevNorm,
     urgency:  r.urgency || '',
     repair:   r.repair_summary || '',
@@ -2928,7 +2941,7 @@ function reportMarkdown(r, features) {
   L.push('| Field | Value |', '| --- | --- |');
   L.push(`| Fault type | ${m.fault} |`);
   L.push(`| Confidence | ${m.confPct}% |`);
-  L.push(`| Severity | ${m.sevRaw}% |`);
+  L.push(`| Severity | ${m.sevNorm}% |`);
   if (m.urgency) L.push(`| Urgency | ${m.urgency} |`);
   L.push('');
   L.push('## OEM Repair Guidance', '');
@@ -2962,7 +2975,7 @@ function reportMarkdown(r, features) {
     L.push('```json', '[' + m.features.map(v => Number(v).toFixed(6)).join(', ') + ']', '```', '');
   }
   L.push('---');
-  L.push('_Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair steps are grounded in the Perkins 1104E/1106E service manual — verify against the source before acting._');
+  L.push('_Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair guidance is AI-drafted from Perkins 1104E/1106E manual sections — verify against the manual before acting._');
   return L.join('\n');
 }
 
@@ -2995,7 +3008,7 @@ function printDiagnosisReport(r, features) {
   body += `<section class="cards">
     <div class="card"><div class="k">Fault type</div><div class="v">${e(m.fault)}</div></div>
     <div class="card"><div class="k">Confidence</div><div class="v">${m.confPct}%</div></div>
-    <div class="card"><div class="k">Severity</div><div class="v">${m.sevRaw}%</div></div>
+    <div class="card"><div class="k">Severity</div><div class="v">${m.sevNorm}%</div></div>
     ${m.urgency ? `<div class="card"><div class="k">Urgency</div><div class="v">${e(m.urgency)}</div></div>` : ''}
   </section>`;
 
@@ -3003,7 +3016,7 @@ function printDiagnosisReport(r, features) {
 
   body += `<h2>OEM Repair Guidance</h2>`;
   if (m.isNormal) body += `<p class="ok">Engine operating within normal parameters — no repair action required.</p>`;
-  else if (m.repair) body += `<div class="repair">${e(m.repair).replace(/\n/g, '<br>')}</div>`;
+  else if (m.repair) body += `<div class="repair">${mdLite(m.repair).replace(/\n/g, '<br>')}</div>`;
   else body += `<p class="muted">No repair guidance returned for this result.</p>`;
 
   if (m.chunks.length) {
@@ -3028,7 +3041,7 @@ function printDiagnosisReport(r, features) {
     body += `</div>`;
   }
 
-  body += `<footer>Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair steps are grounded in the Perkins 1104E/1106E service manual — verify against the source before acting.</footer>`;
+  body += `<footer>Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair guidance is AI-drafted from Perkins 1104E/1106E manual sections — verify against the manual before acting.</footer>`;
 
   const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>
     <title>${e(reportFilename(r, 'pdf').replace(/\.pdf$/, ''))}</title>

@@ -131,7 +131,9 @@ def _repair_user_instruction(
     `focus` ("inspect" | "solve") swaps in a band-specific instruction for the
     /assistant orchestrator; None preserves the original generic repair summary.
     """
-    head = f"A fault has been detected: {fault_type} at {severity:.1f}% severity.\n\n"
+    # Same 0-100% scale as the UI: 51% (the dataset maximum) counts as 100%.
+    relative = min(100, round(severity / 51 * 100))
+    head = f"A fault has been detected: {fault_type} at {relative}% severity.\n\n"
     tail = _FOCUS_INSTRUCTIONS.get(focus or "")
     if tail:
         return head + tail

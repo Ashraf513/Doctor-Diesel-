@@ -191,6 +191,10 @@ def run_ml_evaluation() -> dict:
     rmse = float(np.sqrt(mean_squared_error(y_sev_test[fault_mask], y_sev_pred)))
     mae = float(mean_absolute_error(y_sev_test[fault_mask], y_sev_pred))
 
+    # All rows, the scope of the published baseline: rows classified Normal get severity 0.
+    sev_all = np.where(y_pred == 0, 0.0, reg.predict(X_test))
+    rmse_all = float(np.sqrt(mean_squared_error(y_sev_test, sev_all)))
+
     return {
         "model": "XGBoost (best)",
         "test_set_size": int(len(y_fault_test)),
@@ -200,8 +204,9 @@ def run_ml_evaluation() -> dict:
         "confusion_matrix_labels": class_names,
         "severity_rmse_%": round(rmse, 4),
         "severity_mae_%": round(mae, 4),
+        "severity_rmse_all_rows_%": round(rmse_all, 4),
         "rmse_scope": "fault-only rows (Normal excluded — severity=0 for Normal is trivial)",
-        "published_baseline_rmse_%": f"{PUBLISHED_RF_RMSE} (all-rows scope — not directly comparable)",
+        "published_baseline_rmse_%": f"{PUBLISHED_RF_RMSE} (all-rows scope — compare with severity_rmse_all_rows_%)",
     }
 
 
@@ -617,7 +622,8 @@ def write_html_report(
         '<div class="caveat">'
         "<strong>Synthetic-data caveat:</strong> dataset is physics-based simulation, not real sensor recordings. "
         "&nbsp;|&nbsp; <strong>Class imbalance:</strong> ~250/250/1500/1500 — macro-F1 is primary metric. "
-        "&nbsp;|&nbsp; <strong>RMSE scope:</strong> published baseline (0.10%) uses all-rows scope; our RMSE uses fault-only rows (stricter)."
+        "&nbsp;|&nbsp; <strong>Optimistic split:</strong> many test rows are near-copies of training rows, so scores on clean data are a best case. "
+        "&nbsp;|&nbsp; <strong>Severity error:</strong> higher than the published 0.10% baseline, also when measured over all rows."
         "</div>"
     )
 
@@ -657,6 +663,10 @@ def write_html_report(
         p(f'<tr><td>Macro-F1</td><td class="{f1_cls}">{macro_f1}</td></tr>')
         p(f"<tr><td>Severity RMSE % (fault-only)</td><td>{rmse}</td></tr>")
         p(f"<tr><td>Severity MAE % (fault-only)</td><td>{mae}</td></tr>")
+        p(
+            f'<tr><td>Severity RMSE % (all rows; published baseline 0.10)</td>'
+            f'<td>{ml_results.get("severity_rmse_all_rows_%", "—")}</td></tr>'
+        )
         p(f'<tr><td>Test set size</td><td>{ml_results.get("test_set_size","—")}</td></tr>')
         p("</table>")
 
@@ -693,8 +703,23 @@ def write_html_report(
     else:
         p(f'<p class="skip-note">{ml_results.get("status","No ML data")}</p>')
 
+    # ── 1c. Noise robustness (python -m src.ml.eval_robustness) ──
+    robustness_path = Path(__file__).parent.parent / "src" / "ml" / "models" / "robustness_table.json"
+    if robustness_path.exists():
+        robustness = json.loads(robustness_path.read_text(encoding="utf-8"))["results"]
+        p("<h2>1c · Noise Robustness (macro-F1, trained on clean 60 dB data)</h2>")
+        levels = list(next(iter(robustness.values())))
+        p("<table><tr><th>Model</th>" + "".join(f"<th>{lv}</th>" for lv in levels) + "</tr>")
+        for model, by_level in robustness.items():
+            cells = "".join(
+                f'<td class="{_score_class(by_level[lv]["macro_f1"], 1.0)}">{by_level[lv]["macro_f1"]}</td>'
+                for lv in levels
+            )
+            p(f"<tr><td>{model}</td>{cells}</tr>")
+        p("</table>")
+
     # ── 2. Retrieval metrics ──
-    p("<h2>2 · Retrieval Metrics</h2>")
+    p("<h2>2 · Retrieval Metrics (3 fault-type queries)</h2>")
     avg = retrieval_results.get("average", {}) if isinstance(retrieval_results, dict) else {}
     if avg:
         p('<div class="score-grid">')
@@ -853,7 +878,7 @@ def write_report(
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     report_path = REPORT_DIR / "eval_report.md"
 
-    xgb_rmse = ml_results.get("severity_rmse_%", 0.24) if isinstance(ml_results, dict) else 0.24
+    rmse_all = ml_results.get("severity_rmse_all_rows_%", "n/a")
 
     lines = [
         "# Diesel PdM — Evaluation Report",
@@ -861,10 +886,8 @@ def write_report(
         "> **Synthetic-data caveat:** dataset is physics-based simulation, not real sensor recordings.",
         "> **Class imbalance note:** ~250/250/1500/1500 — macro-F1 is the primary metric, not accuracy.",
         "",
-        "> **RMSE scope note:** The published RF baseline (0.10%, MDPI *Machines* 2023) is computed over",
-        "> **all rows including Normal** (where severity = 0, pulling the mean error down). Our RMSE is",
-        "> computed on **fault-only rows** — a stricter scope that excludes the easy Normal cases.",
-        f"> Direct numerical comparison is misleading; our {xgb_rmse:.4f}% fault-only RMSE is not a regression.",
+        "> **Severity error:** the published RF baseline (MDPI *Machines* 2023) is 0.10% over all rows.",
+        f"> On the same all-rows basis ours is {rmse_all}%, which is higher.",
         "",
         "---",
         "## 1a. Model Comparison (All Four Models)",

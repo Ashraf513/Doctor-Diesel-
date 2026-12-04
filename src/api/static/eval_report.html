@@ -38,19 +38,20 @@ padding:14px 18px;font-size:13px;color:var(--text-dim);font-style:italic;}
 </style></head><body><div class="container">
 <h1>Doctor-Diesel — Evaluation Report</h1>
 <p class="subtitle">Diesel Predictive Maintenance · SE Factory Final Project · AIE</p>
-<div class="caveat"><strong>Synthetic-data caveat:</strong> dataset is physics-based simulation, not real sensor recordings. &nbsp;|&nbsp; <strong>Class imbalance:</strong> ~250/250/1500/1500 — macro-F1 is primary metric. &nbsp;|&nbsp; <strong>RMSE scope:</strong> published baseline (0.10%) uses all-rows scope; our RMSE uses fault-only rows (stricter).</div>
+<div class="caveat"><strong>Synthetic-data caveat:</strong> dataset is physics-based simulation, not real sensor recordings. &nbsp;|&nbsp; <strong>Class imbalance:</strong> ~250/250/1500/1500 — macro-F1 is primary metric. &nbsp;|&nbsp; <strong>Optimistic split:</strong> many test rows are near-copies of training rows, so scores on clean data are a best case. &nbsp;|&nbsp; <strong>Severity error:</strong> higher than the published 0.10% baseline, also when measured over all rows.</div>
 <h2>1a · Model Comparison</h2>
 <table><tr><th>Model</th><th>Macro-F1</th><th>RMSE % (fault-only)</th><th>MAE %</th></tr>
-<tr><td>RandomForest</td><td class="g">1.0</td><td>0.2677</td><td>0.1638</td></tr>
-<tr><td>XGBoost<span class="badge badge-deployed">deployed</span></td><td class="g">1.0</td><td>0.2391</td><td>0.1877</td></tr>
-<tr><td>MLP</td><td class="g">0.9003</td><td>1.1022</td><td>0.7966</td></tr>
-<tr><td>1D-CNN</td><td class="g">0.975</td><td>0.6216</td><td>0.4706</td></tr>
+<tr><td>RandomForest</td><td class="g">1.0</td><td>0.6245</td><td>0.1846</td></tr>
+<tr><td>XGBoost<span class="badge badge-deployed">deployed</span></td><td class="g">0.9962</td><td>0.4118</td><td>0.2114</td></tr>
+<tr><td>MLP</td><td class="g">0.894</td><td>1.088</td><td>0.8027</td></tr>
+<tr><td>1D-CNN</td><td class="g">0.9593</td><td>0.8813</td><td>0.7328</td></tr>
 </table>
 <h2>1b · ML Metrics (XGBoost — sealed test set)</h2>
 <table><tr><th>Metric</th><th>Value</th></tr>
 <tr><td>Macro-F1</td><td class="g">0.9962</td></tr>
-<tr><td>Severity RMSE % (fault-only)</td><td>0.4044</td></tr>
-<tr><td>Severity MAE % (fault-only)</td><td>0.213</td></tr>
+<tr><td>Severity RMSE % (fault-only)</td><td>0.4118</td></tr>
+<tr><td>Severity MAE % (fault-only)</td><td>0.2114</td></tr>
+<tr><td>Severity RMSE % (all rows; published baseline 0.10)</td><td>0.3982</td></tr>
 <tr><td>Test set size</td><td>525</td></tr>
 </table>
 <p style="font-size:13px;color:var(--text-dim);margin-bottom:10px;">Confusion matrix (rows=actual, cols=predicted):</p>
@@ -87,7 +88,12 @@ padding:14px 18px;font-size:13px;color:var(--text-dim);font-style:italic;}
 <tr><td>Compression</td><td>1.0</td><td>0.9956</td><td class="g">0.9978</td></tr>
 <tr><td>Fuel</td><td>1.0</td><td>1.0</td><td class="g">1.0</td></tr>
 </table>
-<h2>2 · Retrieval Metrics</h2>
+<h2>1c · Noise Robustness (macro-F1, trained on clean 60 dB data)</h2>
+<table><tr><th>Model</th><th>60dB</th><th>30dB</th><th>15dB</th><th>0dB</th></tr>
+<tr><td>RandomForest</td><td class="g">1.0</td><td class="g">0.8724</td><td class="r">0.0329</td><td class="r">0.0329</td></tr>
+<tr><td>XGBoost</td><td class="g">0.9962</td><td class="r">0.5765</td><td class="r">0.0329</td><td class="r">0.0329</td></tr>
+</table>
+<h2>2 · Retrieval Metrics (3 fault-type queries)</h2>
 <div class="score-grid">
 <div class="score-card"><div class="score-label">hit@1</div><div class="score-val g">1.00</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--green);"></div></div></div>
 <div class="score-card"><div class="score-label">hit@3</div><div class="score-val g">1.00</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--green);"></div></div></div>
@@ -121,6 +127,7 @@ padding:14px 18px;font-size:13px;color:var(--text-dim);font-style:italic;}
 <tr><td>starting</td><td>3</td><td class="a">0.6667</td><td class="g">1.0</td><td class="g">0.8333</td><td class="g">0.877</td></tr>
 </table>
 <p style="font-size:12px;color:var(--text-dim)">Missed (not in top-3): power-02, no-stop, fip-soft, throttle-sensor</p>
+<p class="skip-note">Sections 3 and 4 were recorded in June 2026 and not re-run with the models above.</p>
 <h2>3 · Generation Quality — LLM-as-Judge (1–5 scale)</h2>
 <div class="score-grid">
 <div class="score-card"><div class="score-label">Faithfulness</div><div class="score-val a">3.00/5</div><div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--amber);"></div></div></div>

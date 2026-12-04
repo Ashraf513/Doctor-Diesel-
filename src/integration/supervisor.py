@@ -7,6 +7,7 @@ LangSmith tracing activates automatically when LANGSMITH_API_KEY and
 LANGCHAIN_TRACING_V2=true are set in the environment (.env loaded at startup).
 """
 
+import logging
 import os
 import threading
 from pathlib import Path
@@ -29,6 +30,8 @@ if os.environ.get("LANGCHAIN_TRACING_V2", "").lower() == "true":
         import langsmith  # noqa: F401 — imported for side-effect (registers tracer)
     except ImportError:
         pass
+
+logger = logging.getLogger("diesel_pdm.supervisor")
 
 _DEFAULT_STORE_DIR = str(REPO_ROOT / "rag_store")
 _DEFAULT_MAP_PATH = str(REPO_ROOT / "data" / "fault_section_map.json")
@@ -142,7 +145,18 @@ def rag_node(state: DiagnosisState) -> DiagnosisState:
             "retrieved_chunks": [],
         }
 
-    result = generate_repair_summary(fault_type, severity, chunks)
+    try:
+        result = generate_repair_summary(fault_type, severity, chunks)
+    except (EnvironmentError, RuntimeError) as exc:
+        # No usable LLM key, or the provider is down: still return the prediction and the retrieved manual sections.
+        logger.warning("Repair summary skipped, LLM unavailable: %s", exc)
+        result = {
+            "repair_summary": (
+                "AI summary is unavailable right now. "
+                "The matching Perkins manual sections are listed below."
+            ),
+            "sources": list(dict.fromkeys(c["section_title"] for c in chunks)),
+        }
 
     top3 = [
         {
