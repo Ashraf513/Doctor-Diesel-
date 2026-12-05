@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -56,8 +57,18 @@ def fresh_db(tmp_path):
 
 @pytest.fixture
 def client():
-    with TestClient(app) as c:
-        yield c
+    # Auth tests never run the model, so stub the trained artifacts (gitignored,
+    # absent in CI) the same way the other API test modules do.
+    mock_artifacts = (
+        None,
+        None,
+        None,
+        None,
+        {"model_name": "test", "clf_hash": "aabbccdd", "reg_hash": "eeff0011"},
+    )
+    with patch("src.api.main.load_inference_artifacts", return_value=mock_artifacts):
+        with TestClient(app) as c:
+            yield c
 
 
 def _token(client, username: str, password: str) -> str:
