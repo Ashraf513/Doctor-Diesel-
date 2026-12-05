@@ -65,7 +65,7 @@
     a, button, summary { -webkit-tap-highlight-color: transparent; }
 
     /* ── Nav ── */
-    nav {
+    nav:not(.footer-links) {
       position: fixed;
       top: 0; left: 0; right: 0;
       z-index: 200;
@@ -366,6 +366,7 @@
     .pipeline-arrow { color: var(--border); font-size: 22px; text-align: center; }
 
     .pipeline-card {
+      align-self: stretch;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
@@ -392,39 +393,6 @@
     .pipeline-icon { font-size: 28px; margin-bottom: 10px; }
     .pipeline-title { font-weight: 700; font-size: 16px; margin-bottom: 8px; }
     .pipeline-text { font-size: 13px; color: var(--text-dim); line-height: 1.65; }
-
-    .metrics-label { margin-bottom: 20px; }
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin-bottom: 48px;
-    }
-    .metric-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 24px 20px;
-      transition: border-color 0.2s, transform 0.2s;
-    }
-    .metric-card:hover { border-color: var(--accent); transform: translateY(-2px); }
-    .metric-value {
-      font-size: 38px;
-      font-weight: 900;
-      letter-spacing: -0.02em;
-      line-height: 1;
-      margin-bottom: 6px;
-    }
-    .mv-green  { color: var(--green); }
-    .mv-blue   { color: var(--accent); }
-    .mv-purple { color: #fcd34d; }
-    .mv-amber  { color: var(--amber); }
-    .metric-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
-    .metric-sub  { font-size: 12px; color: var(--text-dim); }
-    .metrics-footnote {
-      font-size: 11px; color: var(--text-dim); opacity: 0.7;
-      margin-top: 12px; text-align: center; line-height: 1.6;
-    }
 
     .rag-highlight {
       background: var(--surface);
@@ -901,6 +869,50 @@
     #send-btn:hover { opacity: 0.85; }
     #send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
+    /* Mic button — ask by voice. Toggles to a red, pulsing "stop" while recording. */
+    #mic-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      cursor: pointer;
+      width: 38px; height: 38px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+      align-self: flex-end;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    #mic-btn:hover { border-color: var(--accent); background: var(--accent-dim); }
+    #mic-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    #mic-btn.recording {
+      background: var(--red); border-color: var(--red); color: #fff;
+      animation: micPulse 1.1s infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+      50%      { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    }
+
+    /* "Hear" button appended to a bot answer bubble — plays the answer aloud (TTS). */
+    .hear-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      margin-left: 8px; vertical-align: middle;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 11px; font-weight: 600;
+      padding: 1px 9px; line-height: 1.6;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .hear-btn:hover { background: var(--accent-dim); border-color: var(--accent); }
+    .hear-btn:disabled { opacity: 0.55; cursor: default; }
+    @media (prefers-reduced-motion: reduce) {
+      #mic-btn.recording { animation: none; }
+    }
+
     /* Result cards */
     .result-card { display: flex; flex-direction: column; gap: 11px; }
     .result-row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
@@ -1025,11 +1037,11 @@
 
     /* ── Responsive ── */
     @media (max-width: 980px) {
-      nav { padding: 0 24px; }
+      nav:not(.footer-links) { padding: 0 24px; }
       section { padding: 76px 28px; }
     }
     @media (max-width: 780px) {
-      nav { padding: 0 18px; }
+      nav:not(.footer-links) { padding: 0 18px; }
       .nav-toggle { display: flex; }
       .nav-links {
         position: absolute;
@@ -1063,7 +1075,7 @@
       #page-footer { padding: 24px 20px; flex-direction: column; align-items: flex-start; }
     }
     @media (max-width: 480px) {
-      nav { padding: 0 14px; height: 56px; }
+      nav:not(.footer-links) { padding: 0 14px; height: 56px; }
       .nav-logo { font-size: 14px; }
       .nav-cta { padding: 6px 12px; }
       section { padding: 52px 16px; }
@@ -1089,8 +1101,7 @@
         scroll-behavior: auto !important;
       }
       .btn-cta.primary:hover,
-      .pipeline-card:hover,
-      .metric-card:hover { transform: none; }
+      .pipeline-card:hover { transform: none; }
     }
   </style>
 </head>
@@ -1122,11 +1133,11 @@
 <!-- ── Hero ── -->
 <section id="hero">
   <div class="hero-content">
-    <div class="hero-badge">SE Factory · Project 8 · AIE</div>
+    <div class="hero-badge">SE Factory · Final Project · AIE</div>
     <h1 class="hero-title">Doctor-Diesel</h1>
     <p class="hero-subtitle">AI-Powered Diesel Engine Fault Diagnosis</p>
     <p class="hero-desc">
-      Predict fault type and severity from 84 acoustic sensor readings, then retrieve the exact OEM repair procedure from the Perkins 1104E/1106E service manual — end-to-end, automatically.
+      Predict fault type and severity from 84 simulated engine sensor features, then find the matching troubleshooting sections in the Perkins 1104E/1106E manual.
     </p>
     <div class="hero-cta-group">
       <a href="#app" class="btn-cta primary">⚡ Launch Diagnosis</a>
@@ -1135,13 +1146,13 @@
 
     <div class="stats-strip">
       <div class="stat-item">
-        <div class="stat-num">100%</div>
+        <div class="stat-num">99.6%</div>
         <div class="stat-label">Fault Classification F1</div>
         <div class="stat-note">physics-based simulation data</div>
       </div>
       <div class="stat-item">
         <div class="stat-num">3,500</div>
-        <div class="stat-label">Training Samples</div>
+        <div class="stat-label">Simulated Samples</div>
       </div>
       <div class="stat-item">
         <div class="stat-num">84</div>
@@ -1162,7 +1173,7 @@
       <div class="section-tag">How It Works</div>
       <h2 class="section-title">From raw sensor signals<br>to actionable repair guidance</h2>
       <p class="section-desc">
-        A two-stage AI pipeline: ML classifies the fault and estimates severity; RAG retrieves the manufacturer's safe repair procedure. Together they form a closed predict-to-fix loop.
+        A two-stage AI pipeline: ML classifies the fault and estimates severity; RAG finds the matching sections of the manufacturer's manual. Together they take you from prediction to repair guidance.
       </p>
     </div>
 
@@ -1171,62 +1182,37 @@
         <div class="pipeline-num">01 · SENSE</div>
         <div class="pipeline-icon">📡</div>
         <div class="pipeline-title">84 Sensor Features</div>
-        <div class="pipeline-text">Cylinder pressure and torsional vibration harmonics extracted from acoustic emission signals at 2,500 RPM — the full signal profile of a running diesel engine.</div>
+        <div class="pipeline-text">Cylinder pressure and torsional vibration features from a physics-based simulation of a diesel engine at 2,500 RPM.</div>
       </div>
       <div class="pipeline-arrow">→</div>
       <div class="pipeline-card">
         <div class="pipeline-num">02 · PREDICT</div>
         <div class="pipeline-icon">🤖</div>
         <div class="pipeline-title">ML Fault Diagnosis</div>
-        <div class="pipeline-text">Random Forest and XGBoost classify the fault type (Normal / Intake / Compression / Fuel) and regress severity (0–51%). Confidence score included in every result.</div>
+        <div class="pipeline-text">XGBoost classifies the fault type (Normal / Intake / Compression / Fuel) and estimates severity, where 100% is the worst simulated fault. Confidence score included in every result.</div>
       </div>
       <div class="pipeline-arrow">→</div>
       <div class="pipeline-card">
         <div class="pipeline-num">03 · REPAIR</div>
         <div class="pipeline-icon">📖</div>
         <div class="pipeline-title">OEM Manual Retrieval</div>
-        <div class="pipeline-text">RAG retrieves the exact troubleshooting steps from the Perkins 1104E/1106E service manual. Every repair step is grounded in the source — no invented procedures.</div>
+        <div class="pipeline-text">RAG retrieves matching troubleshooting sections from the Perkins 1104E/1106E manual, and AI drafts repair guidance from them. Check each step against the manual.</div>
       </div>
     </div>
-
-    <div class="section-tag metrics-label">Model Comparison</div>
-    <div class="metrics-grid">
-      <div class="metric-card">
-        <div class="metric-value mv-green">100%</div>
-        <div class="metric-name">Random Forest · Macro-F1</div>
-        <div class="metric-sub">4-class fault classification</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-value mv-blue">99.6%</div>
-        <div class="metric-name">XGBoost · Macro-F1 ⭐</div>
-        <div class="metric-sub">Deployed model · sealed test set</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-value mv-purple">97.5%</div>
-        <div class="metric-name">1D-CNN · Macro-F1</div>
-        <div class="metric-sub">Deep learning comparison</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-value mv-amber">90%</div>
-        <div class="metric-name">MLP · Macro-F1</div>
-        <div class="metric-sub">Neural network baseline</div>
-      </div>
-    </div>
-    <p class="metrics-footnote">* All scores on physics-based simulation data (3,500 samples, synthetic acoustic emission — not real sensor recordings). XGBoost result is from the sealed held-out test set; other models from validation.</p>
 
     <div class="rag-highlight">
       <div class="rag-text">
-        <h3>Grounded Repair Guidance</h3>
-        <p>When a fault is detected, the system retrieves the exact troubleshooting section from the Perkins 1104E and 1106E Engines service manual using Retrieval-Augmented Generation.</p>
-        <p>Every repair step is grounded in the source document. Each result includes the section title, a relevance score, and an excerpt so you can verify the source directly.</p>
+        <h3>Repair Guidance You Can Check</h3>
+        <p>When a fault is detected, the system searches the Perkins 1104E and 1106E troubleshooting manual for matching sections using Retrieval-Augmented Generation.</p>
+        <p>AI-written guidance can include steps that are not in the manual, so each result shows the section title, a relevance score, and an excerpt to check it against.</p>
       </div>
       <div class="rag-demo">
         <div class="rag-demo-label">Example RAG Output</div>
-        <div class="rag-demo-query">Fault: Compression · Severity: 38% · Urgency: HIGH</div>
+        <div class="rag-demo-query">Fault: Compression · Severity: 50% · Urgency: HIGH</div>
         <div class="rag-demo-result">
-          <div class="rag-demo-result-title">Retrieved: "Loss of Power — Compression Check"</div>
-          <div class="rag-demo-result-text">Check valve clearances. Perform a compression test on each cylinder. If compression is below specification, inspect piston rings and cylinder liners for wear or damage...</div>
-          <div class="rag-demo-source">📄 Perkins 1104E/1106E Manual · score 0.921</div>
+          <div class="rag-demo-result-title">Retrieved: "Noise Coming from Cylinder"</div>
+          <div class="rag-demo-result-text">Probable Causes: Fuel quality, Fuel injection nozzles, Valve lash. Recommended Actions: Check the fuel quality...</div>
+          <div class="rag-demo-source">📄 Perkins 1104E/1106E Manual · score 0.536</div>
         </div>
       </div>
     </div>
@@ -1352,6 +1338,7 @@
             aria-label="Message the diagnosis assistant"
             placeholder="Ask a question, or paste 84 sensor values as [0.97, 0.98, …]"
           ></textarea>
+          <button id="mic-btn" type="button" title="Ask by voice" aria-label="Record a voice question" onclick="toggleMic()">&#127908;</button>
           <button id="send-btn" title="Send" aria-label="Send message" onclick="handleSend()">&#9658;</button>
         </div>
       </div>
@@ -1371,7 +1358,7 @@
     <a href="#diagnose">How It Works</a>
     <a href="/static/eval_report.html" target="_blank" rel="noopener">Eval Report</a>
   </nav>
-  <div class="footer-meta">SE Factory · Project 8 · Diesel Predictive Maintenance · Ashraf Bou Hamdan</div>
+  <div class="footer-meta">SE Factory · Final Project · Diesel Predictive Maintenance · Ashraf Bou Hamdan</div>
 </footer>
 
 <!-- No `accept` filter: a restrictive extension list makes the OS file dialog
@@ -1383,11 +1370,11 @@
 <input type="file" id="file-input" />
 
 <script>
-// Reference samples — one verified row per fault class (from 0 dB dataset)
-const SAMPLE_NORMAL      = [0.7865113970236974,0.6225326555223657,0.6319266510546111,0.6180727632007391,0.6706512385496817,0.7861657240297816,0.8440326915731918,0.8919166464307009,0.9394351542291124,0.8347680403205697,0.9405675461080738,0.9189355580503812,0.0,0.0438931297709923,0.0877862595419847,0.1316793893129771,0.1736641221374045,0.2175572519083969,0.2614503816793893,0.3053435114503817,0.3473282442748091,0.3912213740458015,0.4351145038167939,0.4790076335877862,0.5209923664122138,0.5648854961832062,0.6087786259541985,0.6526717557251909,0.6946564885496183,0.7385496183206107,0.7824427480916031,0.8263358778625954,0.8683206106870229,0.9122137404580152,0.9561068702290076,1.0,0.0433201545173838,0.0284280743679971,0.1683244768329553,0.0567170904446627,0.1762469284811584,0.5040210846627264,0.1669044418337258,0.0514161282528757,0.0629061169621357,0.0416175075170796,0.331963688464521,0.9265985361064744,0.0454608166222219,0.0108998067950734,0.1888347403536249,0.0166079138282355,0.0240509634321721,0.1434797855068921,0.0123776647577287,0.0592194490202531,0.0320833140741452,0.0200560121463942,0.0494871854405173,0.0697720780539201,0.6504525817783879,0.0854855577825791,0.1935678566418834,0.5607234341449672,0.0086470397157228,0.3363155856843377,0.9503630422437418,0.7137961158095921,0.0640570853120694,0.2046733277753255,0.9455789047073888,0.263485814805394,0.5142791360845018,0.9355543638038584,0.6336412801898423,0.6386899538030114,0.437852144884168,0.4016100291343551,0.6524710916069321,0.7351039771714808,0.7493098355052605,0.8448361019884896,0.470156184272431,0.0828281460941206];
-const SAMPLE_INTAKE      = [0.6482297201079695,0.6423718555200801,0.6068169838290209,0.6861013354772806,0.6987719691214813,0.6545758924690054,0.78757378198834,0.825772463717706,0.8928220556923684,0.8707776722721214,0.9250228594539528,0.8298631691493201,0.0,0.0438931297709923,0.0877862595419847,0.1316793893129771,0.1736641221374045,0.2175572519083969,0.2614503816793893,0.3053435114503817,0.3473282442748091,0.3912213740458015,0.4351145038167939,0.4790076335877862,0.5209923664122138,0.5648854961832062,0.6087786259541985,0.6526717557251909,0.6946564885496183,0.7385496183206107,0.7824427480916031,0.8263358778625954,0.8683206106870229,0.9122137404580152,0.9561068702290076,1.0,0.0371363191332549,0.0409696713943876,0.204126101257502,0.0583347827093596,0.1890062380453516,0.5097813881277469,0.1152165573870265,0.0420274885996005,0.0269036592041779,0.0406172927184685,0.3455859237607424,0.8813839120424153,0.0396871700967698,0.0086764523371784,0.1645738825384399,0.0495927139057536,0.0165198322763697,0.1238569205920563,0.0579003925267477,0.0145806044172707,0.0278689802193066,0.0086942537917409,0.034512391653923,0.0307890539386195,0.6775504161587844,0.1878882200072741,0.2684116152757645,0.7019255697711997,0.0305122387039669,0.3521609348931635,0.9231276083583484,0.5432009665789215,0.2078331265819815,0.1242883596592707,0.9995670705238248,0.2739570671321248,0.5807274454039597,0.8216153956727985,0.7073732461413146,0.7994584401135727,0.6407587471747913,0.3497552087815442,0.8267050614523451,0.3568591109798668,0.6309032080907537,0.9438117298310984,0.0329009541501307,0.3031571251196753];
-const SAMPLE_FUEL        = [0.6193560283493086,0.7331235080629678,0.7166107302105079,0.7414801979834096,0.6854486269014004,0.8338857921257519,0.8485051504968506,0.8649827021242121,0.9162438455023802,0.8956038659782802,0.8512796051422501,0.913114730199368,0.0,0.0438931297709923,0.0877862595419847,0.1316793893129771,0.1736641221374045,0.2175572519083969,0.2614503816793893,0.3053435114503817,0.3473282442748091,0.3912213740458015,0.4351145038167939,0.4790076335877862,0.5209923664122138,0.5648854961832062,0.6087786259541985,0.6526717557251909,0.6946564885496183,0.7385496183206107,0.7824427480916031,0.8263358778625954,0.8683206106870229,0.9122137404580152,0.9561068702290076,1.0,0.0451547401502692,0.0276765992871691,0.2058785716475487,0.0764170119712943,0.1851778877693125,0.5248719834030258,0.1400964787213145,0.0772670145267289,0.0526811304312454,0.0790149406339199,0.3567191332186362,0.9484908086776316,0.0970263292333878,0.0257983034550357,0.1791984915141949,0.0122587911979706,0.0037982514836464,0.1520321646395745,0.0349159127053626,0.0226185143616612,0.027475425162047,0.0370894186908279,0.0307015587438272,0.0528208106044976,0.8313414139856182,0.395335481417813,0.2612787931133574,0.7736379610252992,0.0069500654097544,0.3639042120903873,0.9445419316032928,0.6705507548649244,0.1989576890259066,0.211061431859963,0.988989677161876,0.250961793639764,0.5926087622017118,0.8747730235593804,0.6926474078930032,0.3349457607463103,0.5381140911086622,0.3996436010269435,0.9282755636998544,0.4866648220332878,0.4670253937847932,0.863295662457368,0.2546865913786365,0.1660515008083004];
-const SAMPLE_COMPRESSION = [0.664626362953769,0.7166844147659884,0.6921619221173847,0.829631103861231,0.7575289051405364,0.7349543936142248,0.8598093351752122,0.9678331806932609,0.9194252638968466,0.8254829369952755,0.9066448137678365,0.8458407516822607,0.0,0.0438931297709923,0.0877862595419847,0.1316793893129771,0.1736641221374045,0.2175572519083969,0.2614503816793893,0.3053435114503817,0.3473282442748091,0.3912213740458015,0.4351145038167939,0.4790076335877862,0.5209923664122138,0.5648854961832062,0.6087786259541985,0.6526717557251909,0.6946564885496183,0.7385496183206107,0.7824427480916031,0.8263358778625954,0.8683206106870229,0.9122137404580152,0.9561068702290076,1.0,0.0218648121480572,0.0197379470211095,0.1778927869794942,0.051227123825552,0.2146221286824276,0.4708680355384335,0.1340068735004466,0.0354554459800146,0.0493123011982856,0.0420625848426545,0.3665350248842265,0.9540423949323836,0.0374901261356425,0.0466438080347198,0.1734850906237689,0.0298312126657088,0.0183071942047206,0.1189067895969697,0.02505741602098,0.0280526856750748,0.0325760547994065,0.031508121694902,0.0398497952907993,0.0211140480359445,0.6185421984285638,0.1026451781906348,0.2203726507954405,0.5535288671466472,0.0067342803666736,0.3324028819678966,0.9086455462236572,0.491631032063817,0.178976426171059,0.0320283724287911,0.9949889382681156,0.2497330103791512,0.680732002119888,0.9331947975527728,0.7172587622810801,0.6832353661549642,0.9803539021730024,0.4115981844592966,0.8561101071727802,0.1120669420520186,0.7577232028579353,0.0445044218658767,0.4394377218868536,0.3128140617379941];
+// Reference samples — median-severity row per fault class from the held-out 60 dB test split
+const SAMPLE_NORMAL      = [0.987175464630127,0.9872605204582214,0.9872784614562988,0.9869201183319092,0.9870253801345825,0.9866783618927002,0.9715456366539001,0.9977152943611145,0.9976704120635986,0.9967029690742493,0.997314453125,0.9974251389503479,0.0,0.043893128633499146,0.08778625726699829,0.13167938590049744,0.1736641228199005,0.21755725145339966,0.2614503800868988,0.30534350872039795,0.347328245639801,0.39122137427330017,0.4351145029067993,0.47900763154029846,0.5209923386573792,0.5648854970932007,0.6087786555290222,0.652671754360199,0.694656491279602,0.7385495901107788,0.7824427485466003,0.8263359069824219,0.8683205842971802,0.9122137427330017,0.9561068415641785,1.0,0.03391560912132263,0.01078606303781271,0.18633033335208893,0.04448443278670311,0.21185235679149628,0.520662248134613,0.14591653645038605,0.04983171820640564,0.053622860461473465,0.05700302869081497,0.36981168389320374,0.9681597352027893,0.0493895597755909,0.008670142851769924,0.17507654428482056,0.02412363886833191,0.010228508152067661,0.15069788694381714,0.0349435955286026,0.023084208369255066,0.021997980773448944,0.005552166141569614,0.01882527582347393,0.032334811985492706,0.7138760089874268,0.23685914278030396,0.23428694903850555,0.7577826380729675,0.015408704988658428,0.35415342450141907,0.9273829460144043,0.7752199172973633,0.18941478431224823,0.19024865329265594,0.980262279510498,0.2577798068523407,0.6037256717681885,0.7535517811775208,0.6946719884872437,0.789543092250824,0.940525472164154,0.3961946666240692,0.8514389991760254,0.5429700613021851,0.9093985557556152,0.7509912252426147,0.4359925389289856,0.04498517885804176];
+const SAMPLE_INTAKE      = [0.5062907338142395,0.5063797831535339,0.5062515139579773,0.5062012672424316,0.5065751075744629,0.5063039660453796,0.47638314962387085,0.4950023293495178,0.49498143792152405,0.4941388964653015,0.4948770999908447,0.4950433075428009,0.0,0.043893128633499146,0.08778625726699829,0.13167938590049744,0.1736641228199005,0.21755725145339966,0.2614503800868988,0.30534350872039795,0.347328245639801,0.39122137427330017,0.4351145029067993,0.47900763154029846,0.5209923386573792,0.5648854970932007,0.6087786555290222,0.652671754360199,0.694656491279602,0.7385495901107788,0.7824427485466003,0.8263359069824219,0.8683205842971802,0.9122137427330017,0.9561068415641785,1.0,0.027913426980376244,0.009389148093760014,0.14400936663150787,0.03277680277824402,0.15535512566566467,0.3755190074443817,0.1030421108007431,0.034090910106897354,0.036161500960588455,0.03751183673739433,0.24604882299900055,0.6458868980407715,0.03306875750422478,0.005436743143945932,0.11788012087345123,0.01620885729789734,0.007354062981903553,0.10698066651821136,0.024457726627588272,0.01591220498085022,0.016939722001552582,0.003691938007250428,0.014962823130190372,0.027027491480112076,0.7112419605255127,0.2629988193511963,0.24433305859565735,0.7760040163993835,0.01124494057148695,0.3251163959503174,0.8940404653549194,0.8044546842575073,0.22401133179664612,0.21420753002166748,0.9583351612091064,0.274234801530838,0.6162872910499573,0.7763862013816833,0.7007049918174744,0.7535672187805176,0.9174180626869202,0.43264809250831604,0.8959898948669434,0.592078447341919,0.8405691385269165,0.6786943674087524,0.5108106136322021,0.13924676179885864];
+const SAMPLE_FUEL        = [0.9899172186851501,0.9897838830947876,0.9986185431480408,0.9894936084747314,0.9895893931388855,0.9897635579109192,0.97359699010849,0.9998048543930054,0.8944829106330872,0.9989489912986755,0.9997578263282776,0.9998791813850403,0.0,0.043893128633499146,0.08778625726699829,0.13167938590049744,0.1736641228199005,0.21755725145339966,0.2614503800868988,0.30534350872039795,0.347328245639801,0.39122137427330017,0.4351145029067993,0.47900763154029846,0.5209923386573792,0.5648854970932007,0.6087786555290222,0.652671754360199,0.694656491279602,0.7385495901107788,0.7824427485466003,0.8263359069824219,0.8683205842971802,0.9122137427330017,0.9561068415641785,1.0,0.015273557975888252,0.04728228971362114,0.2464982271194458,0.0825444757938385,0.1965782344341278,0.5145465731620789,0.16390733420848846,0.04855630546808243,0.0632585734128952,0.034411054104566574,0.36615607142448425,0.9649533033370972,0.04799295589327812,0.008892667479813099,0.17907777428627014,0.01955830305814743,0.008521279320120811,0.15245704352855682,0.031542256474494934,0.024964403361082077,0.022266969084739685,0.005134532228112221,0.01832597143948078,0.03372472897171974,0.39108219742774963,0.7502157092094421,0.22636543214321136,0.9748778343200684,0.0566374845802784,0.3538602292537689,0.9113326668739319,0.6049729585647583,0.19622911512851715,0.1491347700357437,0.9852823615074158,0.25269490480422974,0.6042722463607788,0.6661800146102905,0.7004222273826599,0.7146850824356079,0.89933180809021,0.4044415056705475,0.8652089238166809,0.5651459097862244,0.9136281609535217,0.7181432843208313,0.45266449451446533,0.050806693732738495];
+const SAMPLE_COMPRESSION = [0.9896432757377625,0.9894019365310669,0.989622175693512,0.9899008870124817,0.9893438816070557,0.5485519170761108,0.9736510515213013,0.9999220967292786,0.9998910427093506,0.9989205002784729,0.9997595548629761,0.6955198645591736,0.0,0.043893128633499146,0.08778625726699829,0.13167938590049744,0.1736641228199005,0.21755725145339966,0.2614503800868988,0.30534350872039795,0.347328245639801,0.39122137427330017,0.4351145029067993,0.47900763154029846,0.5209923386573792,0.5648854970932007,0.6087786555290222,0.652671754360199,0.694656491279602,0.7385495901107788,0.7824427485466003,0.8263359069824219,0.8683205842971802,0.9122137427330017,0.9561068415641785,1.0,0.02703145146369934,0.04197884723544121,0.12478862702846527,0.13474483788013458,0.149227112531662,0.47553807497024536,0.1549842208623886,0.09623461216688156,0.044245630502700806,0.14073722064495087,0.3015187680721283,0.8643900752067566,0.034298863261938095,0.02506665512919426,0.165911003947258,0.03263721615076065,0.011760994791984558,0.13934120535850525,0.020104894414544106,0.03726831451058388,0.01971881091594696,0.009829816408455372,0.01627192832529545,0.03401957452297211,0.8164957165718079,0.16077938675880432,0.2737516462802887,0.5084844827651978,0.09927859157323837,0.371978223323822,0.8921941518783569,0.662912905216217,0.3448992967605591,0.18517445027828217,0.8139035701751709,0.2584150433540344,0.5893070697784424,0.8223472237586975,0.674785315990448,0.9093846082687378,0.9378997087478638,0.4050728678703308,0.7883184552192688,0.5767408013343811,0.934177815914154,0.8534200191497803,0.3310796022415161,0.10822385549545288];
 
 let authToken = null;
 let currentUser = null;
@@ -1459,6 +1446,7 @@ async function onLoginSuccess() {
   document.getElementById('header-role').textContent     = currentUser.role;
   inputBar.classList.remove('hidden');
   updateNavAuth();
+  primeVoiceFeature();   // pre-check voice availability + mic permission (non-blocking)
   runIntro();
 }
 
@@ -1700,7 +1688,8 @@ async function askAssistant(text, lower) {
     return;
   }
   removeTyping();
-  addMsg('bot', result.answer);
+  const answerBubble = addMsg('bot', `<div style="white-space:pre-wrap">${mdLite(result.answer)}</div>`, true);
+  attachHearButton(answerBubble, result.answer);   // 🔊 "Hear" on every text answer
   if (result.sources && result.sources.length) {
     addMsg('bot', `📖 Sources: ${result.sources.join(', ')}`);
   }
@@ -1748,10 +1737,10 @@ function respondToQuestion(lower) {
   }
   if (/\b(severity|how severe|sev)\b/.test(lower)) {
     addMsg('bot',
-      'Severity is expressed as a percentage (0–51%). It represents the magnitude of the fault signal:\n\n' +
-      '• 0–15% → low severity (GREEN bar)\n' +
-      '• 15–30% → moderate severity (AMBER bar)\n' +
-      '• 30%+ → high severity (RED bar)\n\n' +
+      'Severity is a score from 0 to 100%, where 100% is the worst fault in the simulated data (about 51% loss of intake pressure, compression ratio or injected fuel):\n\n' +
+      '• 0–30% → low severity (GREEN bar)\n' +
+      '• 30–60% → moderate severity (AMBER bar)\n' +
+      '• 60%+ → high severity (RED bar)\n\n' +
       'Severity combines with fault type to determine urgency: NONE / LOW / MEDIUM / HIGH.'
     );
     return;
@@ -1771,16 +1760,16 @@ function respondToQuestion(lower) {
     return;
   }
   if (/\b(sensor|feature|84|input|column|data|readings)\b/.test(lower)) {
-    addMsg('bot', 'The system uses 84 sensor features extracted from cylinder pressure and torsional vibration signals of a Perkins 1104E/1106E diesel engine at 2,500 RPM.\n\nPaste them as a JSON array: [0.97, 0.98, 0.96, …] (exactly 84 values).');
+    addMsg('bot', 'The system uses 84 sensor features extracted from cylinder pressure and torsional vibration signals of a simulated diesel engine at 2,500 RPM.\n\nPaste them as a JSON array: [0.97, 0.98, 0.96, …] (exactly 84 values).');
     return;
   }
   if (/\b(repair|fix|maintain|maintenance|how to fix|procedure|rag|manual|oem)\b/.test(lower)) {
-    addMsg('bot', 'When a fault is detected, I retrieve the exact OEM repair procedure from the Perkins 1104E/1106E troubleshooting manual using RAG (Retrieval-Augmented Generation).\n\nEvery repair step is grounded in the manual — I never invent procedures. Click "Use Fault Sample" to see a full diagnosis with retrieved manual sections.');
+    addMsg('bot', 'When a fault is detected, I retrieve the matching sections from the Perkins 1104E/1106E troubleshooting manual using RAG (Retrieval-Augmented Generation).\n\nAI-written guidance can include steps that are not in the manual, so check it against the sections shown. Click "Use Fault Sample" to see a full diagnosis with retrieved manual sections.');
     return;
   }
   if (/\b(error|problem|issue|not working|broken|fail|smoke|noise|vibrat|overheat|start|stall|misfire|rough)\b/.test(lower)) {
     addMsg('bot',
-      'To give you a precise diagnosis I need the 84 acoustic sensor feature values from your engine.\n\n' +
+      'To give you a precise diagnosis I need the 84 sensor feature values from your engine.\n\n' +
       'If you\'re describing symptoms without sensor data, here\'s a quick guide:\n' +
       '• Rough running / power loss → likely Intake or Fuel fault\n' +
       '• Excessive smoke → often Compression or Fuel fault\n' +
@@ -1851,7 +1840,7 @@ async function runIntro() {
   addTyping();
   await delay(1000);
   removeTyping();
-  addMsg('bot', 'I analyze 84 sensor readings and tell you the fault type, severity, and — when needed — the exact OEM repair procedure from the Perkins service manual.');
+  addMsg('bot', 'I analyze 84 sensor readings and tell you the fault type, severity, and — when needed — the matching sections of the Perkins troubleshooting manual.');
   await delay(600);
   addTyping();
   await delay(800);
@@ -2353,6 +2342,355 @@ function authHeaders() {
   return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` };
 }
 
+// Multipart uploads (audio) must NOT set Content-Type — the browser sets it with
+// the multipart boundary. Reusing authHeaders() here would corrupt the upload.
+function authHeadersUpload() {
+  return { 'Authorization': `Bearer ${authToken}` };
+}
+
+/* ── Voice I/O ──────────────────────────────────────────────────────────────
+   Two controls, both wired to the existing backend voice endpoints:
+     • 🎙️ mic (toggleMic) → records a question → POST /voice/ask → shows the
+       transcript + grounded answer and AUTO-PLAYS the spoken reply.
+     • 🔊 hear (attachHearButton) → POST /speak on a text answer, on demand.
+   Voice features are gated server-side (AUDIO_ENABLED + OPENAI_API_KEY); a 503
+   is surfaced as a friendly message instead of a broken-looking button. */
+
+let mediaRecorder = null;
+let recordedChunks = [];
+let isRecording = false;
+let activeAudio = null;   // the one <audio> currently playing, so a new clip stops the old
+let micPermissionGranted = false;  // true once the browser has granted mic access this session
+let audioFeatureEnabled = null;    // null = unknown, true/false = answer from /voice/status
+let recordStartedAt = 0;           // ms timestamp, to reject too-short (silent) clips
+
+// Ask the browser to clean up the signal. autoGainControl is the important one:
+// it boosts a quiet mic so Whisper hears real speech instead of near-silence
+// (which it "transcribes" as a filler word like "you" / "Thank you.").
+const AUDIO_CONSTRAINTS = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const MIN_RECORDING_MS = 500;      // shorter than this is almost certainly a mis-tap
+
+function stopActiveAudio() {
+  if (activeAudio) { try { activeAudio.pause(); } catch (_) {} activeAudio = null; }
+}
+
+function base64ToBlob(b64, mime) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+// Play an MP3 Blob. Returns the Audio element. Autoplay can be blocked by the
+// browser if it falls outside the user-gesture window — we swallow that quietly.
+function playAudioBlob(blob) {
+  stopActiveAudio();
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  activeAudio = audio;
+  audio.addEventListener('ended', () => { URL.revokeObjectURL(url); if (activeAudio === audio) activeAudio = null; });
+  audio.play().catch(() => { /* autoplay blocked — the Hear button still works */ });
+  return audio;
+}
+
+// 🔊 Append a "Hear" button to a bot bubble that speaks `text` via /speak.
+function attachHearButton(bubble, text) {
+  if (!bubble || !text || !text.trim()) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'hear-btn';
+  btn.title = 'Hear this answer';
+  btn.setAttribute('aria-label', 'Hear this answer');
+  btn.innerHTML = '🔊 Hear';
+  btn.onclick = () => speakText(text, btn);
+  bubble.appendChild(btn);
+}
+
+async function speakText(text, btn) {
+  if (!authToken) { doLogout(); return; }
+  // /speak caps input at 4000 chars — clamp so a long answer never 422s.
+  const payload = text.slice(0, 4000);
+  const original = btn ? btn.innerHTML : null;
+  if (btn) { btn.disabled = true; btn.innerHTML = '⏳ …'; }
+  try {
+    const resp = await fetch('/speak', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ text: payload }),
+    });
+    if (resp.status === 401) { addMsg('bot', '❌ Session expired. Please sign in again.'); doLogout(); return; }
+    if (resp.status === 503) { addMsg('bot', '🔇 Voice features aren\'t enabled on the server.'); return; }
+    if (!resp.ok) { addMsg('bot', '🔇 Couldn\'t play that right now — please retry.'); return; }
+    playAudioBlob(await resp.blob());
+  } catch (_) {
+    addMsg('bot', '🔇 Couldn\'t reach the speech service.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = original; }
+  }
+}
+
+// Pick a recording container the browser supports AND Whisper accepts.
+function pickRecorderMime() {
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  const prefs = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+  for (const m of prefs) if (MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+
+function extForMime(mime) {
+  mime = mime || '';
+  if (mime.includes('webm')) return 'webm';
+  if (mime.includes('mp4'))  return 'mp4';
+  if (mime.includes('ogg'))  return 'ogg';
+  if (mime.includes('mpeg')) return 'mp3';
+  if (mime.includes('wav'))  return 'wav';
+  return 'webm';
+}
+
+function setMicUI(on) {
+  const btn = document.getElementById('mic-btn');
+  if (btn) {
+    btn.classList.toggle('recording', on);
+    btn.title = on ? 'Stop & send' : 'Ask by voice';
+    btn.innerHTML = on ? '⏹️' : '🎤';
+  }
+  if (userInput) userInput.disabled = on;
+  if (sendBtn) sendBtn.disabled = on;
+}
+
+// Reflect server availability + permission state on the idle (non-recording) mic
+// button, so its tooltip tells the user what the next tap will do.
+function updateMicButton() {
+  const btn = document.getElementById('mic-btn');
+  if (!btn || isRecording) return;
+  if (audioFeatureEnabled === false) {
+    btn.disabled = true;
+    btn.title = 'Voice features are not enabled on the server';
+    btn.setAttribute('aria-label', 'Voice features are not enabled');
+    return;
+  }
+  btn.disabled = false;
+  if (micPermissionGranted) {
+    btn.title = 'Ask by voice';
+    btn.setAttribute('aria-label', 'Record a voice question');
+  } else {
+    btn.title = 'Enable microphone';
+    btn.setAttribute('aria-label', 'Enable microphone, then record a voice question');
+  }
+}
+
+// One-time pre-flight after login: learn whether the server has voice configured,
+// and whether the browser already remembers a granted mic permission. This lets us
+// prime the mic *before* the user records instead of failing afterwards.
+async function primeVoiceFeature() {
+  try {
+    const resp = await fetch('/voice/status');
+    if (resp.ok) audioFeatureEnabled = !!(await resp.json()).enabled;
+  } catch (_) { /* unknown — leave null and allow the attempt */ }
+
+  // The Permissions API isn't supported everywhere (older Firefox/Safari throw on
+  // the 'microphone' name); failure just means we prime on first tap instead.
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      const status = await navigator.permissions.query({ name: 'microphone' });
+      micPermissionGranted = status.state === 'granted';
+      status.onchange = () => { micPermissionGranted = status.state === 'granted'; updateMicButton(); };
+    }
+  } catch (_) { /* not queryable — fine */ }
+
+  updateMicButton();
+}
+
+// Friendly, specific message for a getUserMedia failure.
+function reportMicError(err) {
+  const name = err && err.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
+    addMsg('bot', '🎙️ Microphone access was blocked. Click the camera/🔒 icon in your browser\'s address bar, allow the microphone for this site, then tap the mic again.');
+  } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    addMsg('bot', '🎙️ No microphone was found. Connect or enable a mic, then try again.');
+  } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+    addMsg('bot', '🎙️ The microphone is in use by another app (Zoom/Teams/etc.) or blocked by the OS. Close it and try again.');
+  } else {
+    addMsg('bot', '🎙️ Couldn\'t access the microphone. Please check your device and browser permissions.');
+  }
+}
+
+// ── Mic level meter ──────────────────────────────────────────────────────────
+// While recording we sample the raw waveform via the Web Audio API and remember
+// the loudest sample. If that stays near zero, the mic captured silence (muted,
+// wrong input device, etc.) — which Whisper "transcribes" as "you". We detect
+// that locally and explain it instead of sending meaningless audio.
+let _audioCtx = null, _analyser = null, _levelTimer = 0, _peakLevel = 0;
+const SILENCE_PEAK = 6;   // 0..127 amplitude; real speech (with auto-gain) peaks far above this
+
+function startLevelMeter(stream) {
+  _peakLevel = 0;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    _audioCtx = new Ctx();
+    const src = _audioCtx.createMediaStreamSource(stream);
+    _analyser = _audioCtx.createAnalyser();
+    _analyser.fftSize = 512;
+    src.connect(_analyser);
+    const buf = new Uint8Array(_analyser.fftSize);
+    _levelTimer = setInterval(() => {
+      _analyser.getByteTimeDomainData(buf);
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i] - 128); if (v > peak) peak = v; }
+      if (peak > _peakLevel) _peakLevel = peak;
+    }, 100);
+  } catch (_) { _analyser = null; /* metering unsupported — never blocks recording */ }
+}
+
+function stopLevelMeter() {
+  if (_levelTimer) { clearInterval(_levelTimer); _levelTimer = 0; }
+  if (_audioCtx) { try { _audioCtx.close(); } catch (_) {} _audioCtx = null; }
+  const metered = !!_analyser;
+  _analyser = null;
+  return metered;
+}
+
+// Add a bot message with a "▶ Play my recording" button so the user can hear
+// exactly what was captured — the definitive check for a silent mic.
+function addPlaybackMessage(text, blob) {
+  const bubble = addMsg('bot', text);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'hear-btn';
+  btn.innerHTML = '▶ Play my recording';
+  btn.onclick = () => playAudioBlob(blob);
+  bubble.appendChild(btn);
+}
+
+// Toggle voice input. Permission is obtained FIRST (the getUserMedia prompt), and
+// we only start recording once it is granted — then a clear "Recording…" cue tells
+// the user exactly when to speak. Tapping again stops and sends.
+async function toggleMic() {
+  if (!authToken || !currentUser) { doLogout(); return; }
+  if (isRecording) { stopRecording(); return; }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    addMsg('bot', '🎙️ This browser can\'t capture audio. Mic recording needs a modern browser over HTTPS (or localhost).');
+    return;
+  }
+  if (!window.isSecureContext) {
+    addMsg('bot', '🎙️ The microphone needs a secure page. Open the app via http://localhost (not a raw IP address) or over HTTPS.');
+    return;
+  }
+  if (audioFeatureEnabled === false) {
+    addMsg('bot', '🔇 Voice features aren\'t enabled on the server, so the microphone is unavailable.');
+    updateMicButton();
+    return;
+  }
+
+  // Acquire the mic — the browser shows its permission prompt here the first time.
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_CONSTRAINTS });
+    micPermissionGranted = true;
+    updateMicButton();
+  } catch (err) {
+    micPermissionGranted = false;
+    updateMicButton();
+    reportMicError(err);
+    return;
+  }
+  startRecording(stream);
+}
+
+function startRecording(stream) {
+  recordedChunks = [];
+  const mime = pickRecorderMime();
+  try {
+    mediaRecorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  } catch (_) {
+    mediaRecorder = new MediaRecorder(stream);
+  }
+  mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedChunks.push(e.data); };
+  mediaRecorder.onstop = () => {
+    const metered = stopLevelMeter();
+    stream.getTracks().forEach((t) => t.stop());   // release the mic
+    const durationMs = Date.now() - recordStartedAt;
+    const type = mediaRecorder.mimeType || mime || 'audio/webm';
+    const blob = new Blob(recordedChunks, { type });
+    const secs = (durationMs / 1000).toFixed(1);
+    const kb = (blob.size / 1024).toFixed(1);
+    console.info(`[voice] captured ${secs}s, ${kb} KB, type=${type}, peak mic level=${_peakLevel}/127`);
+
+    if (blob.size === 0 || durationMs < MIN_RECORDING_MS) {
+      addMsg('bot', '🎙️ That recording was too short. Tap 🎤, wait for the red ⏹️, then speak for a second or two.');
+      return;
+    }
+    // Silent capture is the real cause of Whisper returning "you". If we metered
+    // the input and heard nothing, stop and explain — don't send empty audio.
+    if (metered && _peakLevel < SILENCE_PEAK) {
+      addPlaybackMessage(
+        `🎙️ I recorded ${secs}s but heard almost no sound from your microphone (peak level ${_peakLevel}/127). ` +
+        'It\'s likely muted or the wrong input device is selected. On Windows: Settings → System → Sound → Input, ' +
+        'pick the mic you\'re speaking into and raise its volume, then try again. Use ▶ to hear what was captured.',
+        blob,
+      );
+      return;
+    }
+    sendVoiceQuestion(blob);
+  };
+  stopActiveAudio();           // don't talk over the user
+  startLevelMeter(stream);
+  mediaRecorder.start(200);    // collect chunks every 200ms so nothing is lost on stop
+  recordStartedAt = Date.now();
+  isRecording = true;
+  setMicUI(true);
+  addMsg('bot', '🔴 Recording… speak your question now, then tap ⏹️ to send.');
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  isRecording = false;
+  setMicUI(false);
+  updateMicButton();
+}
+
+// Send a recorded question to /voice/ask: transcript → grounded answer → spoken reply.
+async function sendVoiceQuestion(blob) {
+  state = 'ASKING';
+  const ext = extForMime(blob.type);
+  const fd = new FormData();
+  fd.append('audio', blob, `recording.${ext}`);
+  fd.append('speak', 'true');   // auto-speak the answer
+
+  const qBubble = addMsg('user', '🎙️ Transcribing voice…');
+  addTyping();
+
+  let result;
+  try {
+    const resp = await fetch('/voice/ask', {
+      method: 'POST', headers: authHeadersUpload(), body: fd,
+    });
+    if (resp.status === 401) { removeTyping(); qBubble.textContent = '🎙️ (voice message)'; addMsg('bot', '❌ Session expired. Please sign in again.'); doLogout(); return; }
+    if (resp.status === 503) { removeTyping(); qBubble.textContent = '🎙️ (voice message)'; addMsg('bot', '🔇 Voice features aren\'t enabled on the server.'); showReadyActions(); return; }
+    if (!resp.ok) {
+      const detail = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(detail.detail || resp.statusText);
+    }
+    result = await resp.json();
+  } catch (err) {
+    removeTyping();
+    qBubble.textContent = '🎙️ (voice message)';
+    addMsg('bot', `🎙️ Voice request failed: ${err.message}`);
+    showReadyActions();
+    return;
+  }
+
+  removeTyping();
+  qBubble.textContent = result.question || '🎙️ (voice message)';   // show what we heard
+  const answerBubble = addMsg('bot', `<div style="white-space:pre-wrap">${mdLite(result.answer)}</div>`, true);
+  attachHearButton(answerBubble, result.answer);                   // replay on demand
+  if (result.sources && result.sources.length) addMsg('bot', `📖 Sources: ${result.sources.join(', ')}`);
+  if (result.figures && result.figures.length) addMsg('bot', renderFigures(result.figures), true);
+  if (result.audio_base64) playAudioBlob(base64ToBlob(result.audio_base64, 'audio/mpeg'));  // speak it aloud
+  showReadyActions();
+}
+
 async function runDiagnosis(features, label) {
   disableLastActions();
   addMsg('user', label || 'Running diagnosis…');
@@ -2424,7 +2762,7 @@ function renderResult(r, features) {
   const sevRaw     = parseFloat((r.severity ?? 0).toFixed(1));
   const sevNorm    = Math.min(100, Math.round((sevRaw / 51) * 100));
   const sevCol     = sevColor(sevNorm);
-  const confPct    = Math.round((r.confidence ?? 0) * 100);
+  const confPct    = Math.floor((r.confidence ?? 0) * 1000) / 10;
 
   let html = `<div class="result-card">`;
   html += `<div class="result-row">
@@ -2433,14 +2771,14 @@ function renderResult(r, features) {
     ${r.urgency ? `<span class="urgency-chip ${urgClass}">${r.urgency}</span>` : ''}
   </div>`;
   html += `<div class="sev-wrap">
-    <span class="sev-label">Severity — ${sevRaw}%</span>
+    <span class="sev-label">Severity — ${sevNorm}%</span>
     <div class="sev-bar"><div class="sev-fill" style="width:${sevNorm}%;background:${sevCol};"></div></div>
   </div>`;
 
   if (r.repair_summary && r.fault_type !== 'Normal') {
     html += `<hr class="divider"/>`;
     html += `<div style="font-size:11px;color:var(--text-dim);margin-bottom:2px;">OEM Repair Guidance</div>`;
-    html += `<div class="repair-text">${escHtml(r.repair_summary)}</div>`;
+    html += `<div class="repair-text">${mdLite(r.repair_summary)}</div>`;
   } else if (r.fault_type === 'Normal') {
     html += `<div style="color:var(--green);font-size:12px;">✅ Engine operating within normal parameters — no repair action required.</div>`;
   }
@@ -2479,7 +2817,7 @@ function renderPredictResult(r, features) {
   const sevRaw  = parseFloat((r.severity ?? 0).toFixed(1));
   const sevNorm = Math.min(100, Math.round((sevRaw / 51) * 100));
   const sevCol  = sevColor(sevNorm);
-  const confPct = Math.round((r.confidence ?? 0) * 100);
+  const confPct = Math.floor((r.confidence ?? 0) * 1000) / 10;
 
   let html = `<div class="result-card">
     <div class="result-row">
@@ -2487,7 +2825,7 @@ function renderPredictResult(r, features) {
       <span class="conf">${confPct}% confidence</span>
     </div>
     <div class="sev-wrap">
-      <span class="sev-label">Severity — ${sevRaw}%</span>
+      <span class="sev-label">Severity — ${sevNorm}%</span>
       <div class="sev-bar"><div class="sev-fill" style="width:${sevNorm}%;background:${sevCol};"></div></div>
     </div>
     <div style="font-size:11px;color:var(--text-dim);">ML-only result (no RAG repair guidance). Use <em>Diagnose</em> for full analysis.</div>
@@ -2521,6 +2859,18 @@ function sevColor(pct) {
   if (pct < 30) return 'var(--green)';
   if (pct < 60) return 'var(--amber)';
   return 'var(--red)';
+}
+
+// Render the light markdown LLMs return (headings, bold, bullets). Escapes HTML first.
+function mdLite(str) {
+  return escHtml(str)
+    .replace(/^-{3,}\s*$/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^#{1,6}\s+(.*)$/gm, '<strong>$1</strong>')
+    .replace(/^(\s*)[*-]\s+/gm, '$1• ')
+    .replace(/\*(\S.*?)\*/g, '<em>$1</em>')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function escHtml(str) {
@@ -2570,7 +2920,7 @@ function reportModel(r, features) {
     who:      currentUser ? `${currentUser.username} (${currentUser.role})` : 'unknown',
     fault:    r.fault_type || 'Unknown',
     isNormal: r.fault_type === 'Normal',
-    confPct:  Math.round((r.confidence ?? 0) * 100),
+    confPct:  Math.floor((r.confidence ?? 0) * 1000) / 10,
     sevRaw, sevNorm,
     urgency:  r.urgency || '',
     repair:   r.repair_summary || '',
@@ -2591,7 +2941,7 @@ function reportMarkdown(r, features) {
   L.push('| Field | Value |', '| --- | --- |');
   L.push(`| Fault type | ${m.fault} |`);
   L.push(`| Confidence | ${m.confPct}% |`);
-  L.push(`| Severity | ${m.sevRaw}% |`);
+  L.push(`| Severity | ${m.sevNorm}% |`);
   if (m.urgency) L.push(`| Urgency | ${m.urgency} |`);
   L.push('');
   L.push('## OEM Repair Guidance', '');
@@ -2625,7 +2975,7 @@ function reportMarkdown(r, features) {
     L.push('```json', '[' + m.features.map(v => Number(v).toFixed(6)).join(', ') + ']', '```', '');
   }
   L.push('---');
-  L.push('_Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair steps are grounded in the Perkins 1104E/1106E service manual — verify against the source before acting._');
+  L.push('_Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair guidance is AI-drafted from Perkins 1104E/1106E manual sections — verify against the manual before acting._');
   return L.join('\n');
 }
 
@@ -2658,7 +3008,7 @@ function printDiagnosisReport(r, features) {
   body += `<section class="cards">
     <div class="card"><div class="k">Fault type</div><div class="v">${e(m.fault)}</div></div>
     <div class="card"><div class="k">Confidence</div><div class="v">${m.confPct}%</div></div>
-    <div class="card"><div class="k">Severity</div><div class="v">${m.sevRaw}%</div></div>
+    <div class="card"><div class="k">Severity</div><div class="v">${m.sevNorm}%</div></div>
     ${m.urgency ? `<div class="card"><div class="k">Urgency</div><div class="v">${e(m.urgency)}</div></div>` : ''}
   </section>`;
 
@@ -2666,7 +3016,7 @@ function printDiagnosisReport(r, features) {
 
   body += `<h2>OEM Repair Guidance</h2>`;
   if (m.isNormal) body += `<p class="ok">Engine operating within normal parameters — no repair action required.</p>`;
-  else if (m.repair) body += `<div class="repair">${e(m.repair).replace(/\n/g, '<br>')}</div>`;
+  else if (m.repair) body += `<div class="repair">${mdLite(m.repair).replace(/\n/g, '<br>')}</div>`;
   else body += `<p class="muted">No repair guidance returned for this result.</p>`;
 
   if (m.chunks.length) {
@@ -2691,7 +3041,7 @@ function printDiagnosisReport(r, features) {
     body += `</div>`;
   }
 
-  body += `<footer>Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair steps are grounded in the Perkins 1104E/1106E service manual — verify against the source before acting.</footer>`;
+  body += `<footer>Generated by Doctor-Diesel · ML fault diagnosis + RAG repair retrieval. Repair guidance is AI-drafted from Perkins 1104E/1106E manual sections — verify against the manual before acting.</footer>`;
 
   const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>
     <title>${e(reportFilename(r, 'pdf').replace(/\.pdf$/, ''))}</title>

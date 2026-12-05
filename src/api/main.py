@@ -1005,6 +1005,20 @@ def assistant_endpoint(
 # ── Voice I/O endpoints (speech-to-text + text-to-speech) ─────────────────────
 
 
+@app.get("/voice/status", tags=["assistant"])
+def voice_status() -> dict:
+    """Whether voice I/O is configured (AUDIO_ENABLED + OPENAI_API_KEY).
+
+    Public and unauthenticated so the UI can *prime* the mic button before the
+    user records — graying it out / showing a clear message up front instead of
+    letting them speak and only then hit a 503. Mirrors the server-side gate the
+    actual /voice/* endpoints enforce.
+    """
+    from src.api.audio import audio_enabled
+
+    return {"enabled": audio_enabled()}
+
+
 async def _read_upload(audio: UploadFile) -> bytes:
     """Read an uploaded audio file, mapping audio.py's errors to HTTP codes."""
     from src.api.audio import MAX_AUDIO_BYTES

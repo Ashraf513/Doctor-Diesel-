@@ -142,7 +142,7 @@ def build():
 
     meta_lines = [
         ("Author", "Ashraf Bou Hamdan"),
-        ("Program", "AI Engineering Bootcamp (SE Factory — Project 8)"),
+        ("Program", "AI Engineering Bootcamp (SE Factory — Final Project)"),
         ("Date", "June 2026"),
         ("Status", "Complete — All 6 Phases Delivered + Production Hardening & GenAI Layer"),
     ]

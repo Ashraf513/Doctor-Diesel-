@@ -2,6 +2,7 @@
 
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
@@ -11,12 +12,15 @@ import src.api.admin as admin_module
 import src.api.main as api_main
 from src.api.auth import get_current_user
 
+# Yesterday (UTC): the admin endpoints only count recent entries.
+_DAY = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+
 _MOCK_MANAGER = {"user_id": 1, "username": "manager", "role": "manager"}
 _MOCK_ENGINEER = {"user_id": 2, "username": "eng1", "role": "engineer"}
 
 _AUDIT_ENTRIES = [
     {
-        "timestamp": "2026-06-14T10:00:00Z",
+        "timestamp": f"{_DAY}T10:00:00Z",
         "endpoint": "/predict",
         "user_id": 1,
         "username": "eng1",
@@ -27,7 +31,7 @@ _AUDIT_ENTRIES = [
         "latency_ms": 45.0,
     },
     {
-        "timestamp": "2026-06-14T11:00:00Z",
+        "timestamp": f"{_DAY}T11:00:00Z",
         "endpoint": "/predict",
         "user_id": 1,
         "username": "eng1",
@@ -38,7 +42,7 @@ _AUDIT_ENTRIES = [
         "latency_ms": 50.0,
     },
     {
-        "timestamp": "2026-06-14T12:00:00Z",
+        "timestamp": f"{_DAY}T12:00:00Z",
         "endpoint": "/diagnose",
         "user_id": 1,
         "username": "eng1",
@@ -140,7 +144,7 @@ _FEEDBACK_ENTRIES = [
         "username": "eng1",
         "rating": 1,
         "comment": "great",
-        "timestamp": "2026-06-14T10:00:00Z",
+        "timestamp": f"{_DAY}T10:00:00Z",
     },
     {
         "request_id": "req-2",
@@ -148,7 +152,7 @@ _FEEDBACK_ENTRIES = [
         "username": "eng1",
         "rating": -1,
         "comment": "wrong",
-        "timestamp": "2026-06-14T11:00:00Z",
+        "timestamp": f"{_DAY}T11:00:00Z",
     },
     {
         "request_id": "req-3",
@@ -156,7 +160,7 @@ _FEEDBACK_ENTRIES = [
         "username": "eng1",
         "rating": 1,
         "comment": "",
-        "timestamp": "2026-06-14T12:00:00Z",
+        "timestamp": f"{_DAY}T12:00:00Z",
     },
 ]
 
@@ -195,7 +199,7 @@ def test_feedback_empty_file_returns_null_nps(client_manager, tmp_path):
 _UNCERTAIN_ENTRIES = [
     {
         "id": "unc-1",
-        "timestamp": "2026-06-14T10:00:00Z",
+        "timestamp": f"{_DAY}T10:00:00Z",
         "request_id": "req-1",
         "predicted_fault": "Fuel",
         "confidence": 0.55,
@@ -204,7 +208,7 @@ _UNCERTAIN_ENTRIES = [
     },
     {
         "id": "unc-2",
-        "timestamp": "2026-06-14T11:00:00Z",
+        "timestamp": f"{_DAY}T11:00:00Z",
         "request_id": "req-2",
         "predicted_fault": "Intake",
         "confidence": 0.60,
@@ -351,7 +355,7 @@ def test_audit_pagination_first_page(client_manager, audit_file):
     assert r.headers["X-Total-Count"] == "3"
     body = r.json()
     assert len(body) == 2
-    assert body[0]["timestamp"] == "2026-06-14T12:00:00Z"  # newest first
+    assert body[0]["timestamp"] == f"{_DAY}T12:00:00Z"  # newest first
 
 
 def test_audit_pagination_second_page(client_manager, audit_file):
@@ -361,7 +365,7 @@ def test_audit_pagination_second_page(client_manager, audit_file):
     assert r.headers["X-Total-Count"] == "3"
     body = r.json()
     assert len(body) == 1
-    assert body[0]["timestamp"] == "2026-06-14T10:00:00Z"  # oldest, last page
+    assert body[0]["timestamp"] == f"{_DAY}T10:00:00Z"  # oldest, last page
 
 
 def test_audit_pagination_rejects_negative_offset(client_manager, audit_file):

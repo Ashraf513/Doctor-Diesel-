@@ -273,6 +273,28 @@ def load_figures_store(store_dir: str = str(_FIGURES_STORE_DIR)) -> Any:
     return _store_cache
 
 
+# Grammatical filler dropped when fingerprinting captions for near-dup collapse.
+# Deliberately small: distinguishing words (left/right, 1104/1106, front/rear)
+# must survive so genuinely different diagrams are NOT merged.
+_CAPTION_STOPWORDS = frozenset(
+    {"the", "a", "an", "and", "or", "of", "for", "to", "in", "on", "is", "as"}
+)
+
+
+def _caption_key(caption: str) -> str:
+    """Normalized caption fingerprint used to collapse near-identical figures.
+
+    The manual reuses the same schematic across troubleshooting sections under a
+    different graphic_id and a *slightly* different caption (e.g. "...pump and ECM
+    power supply" vs "...pump and the ECM power supply"). Exact graphic_id dedup
+    misses those, so we also compare a lowercased, punctuation-stripped,
+    filler-word-dropped fingerprint. Returns "" for an empty caption so the 14
+    uncaptioned figures are never collapsed into one another.
+    """
+    words = re.findall(r"[a-z0-9]+", caption.lower())
+    return " ".join(w for w in words if w not in _CAPTION_STOPWORDS)
+
+
 def _ref_from_fig(fig: dict, score: Optional[float] = None) -> dict:
     """Shape an index/metadata row into the API FigureRef dict."""
     return {
@@ -342,12 +364,19 @@ def match_figures(
     seen: set[str] = set()
 
     def add(ref: dict) -> None:
-        # Dedup across both sources by graphic_id so the same diagram found by
-        # caption search and section-link (or on consecutive pages) shows once.
-        key = ref.get("graphic_id") or ref.get("image_url", "")
-        if key in seen:
+        # Dedup across both sources so the same diagram shows once. Collapse on
+        # graphic_id (same diagram via caption-search + section-link or rendered
+        # on consecutive pages) AND on a normalized-caption fingerprint (the same
+        # schematic reused across sections under a different id/slightly different
+        # caption). The caption key matters once limit > 1: without it raising the
+        # cap surfaces near-identical revisions instead of distinct diagrams.
+        keys = [ref.get("graphic_id") or ref.get("image_url", "")]
+        cap_key = _caption_key(ref.get("caption", ""))
+        if cap_key:
+            keys.append("cap:" + cap_key)
+        if any(k in seen for k in keys):
             return
-        seen.add(key)
+        seen.update(keys)
         results.append(ref)
 
     if store is not None and query and query.strip():

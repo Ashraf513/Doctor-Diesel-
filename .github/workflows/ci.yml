@@ -34,7 +34,7 @@ jobs:
           python-version: "3.11"
           cache: "pip"
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt pytest
       - name: Run pytest
         run: pytest tests/ -v --tb=short -x
         # -x: stop on first failure so CI output is readable

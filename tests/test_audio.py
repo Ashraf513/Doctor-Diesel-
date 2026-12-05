@@ -19,6 +19,8 @@ def _settings(**overrides):
         audio_enabled=True,
         openai_api_key="sk-test",
         whisper_model="whisper-1",
+        whisper_language="en",
+        whisper_prompt="Diesel engine maintenance and troubleshooting question.",
         tts_model="gpt-4o-mini-tts",
         tts_voice="alloy",
     )
@@ -82,6 +84,12 @@ def test_transcribe_happy_path(monkeypatch):
         text = audio.transcribe_audio(b"\x00\x01\x02", "q.wav")
     assert text == "how do I bleed the fuel system"
     fake_client.audio.transcriptions.create.assert_called_once()
+    # Anti-hallucination params must be forwarded so short/quiet clips transcribe
+    # faithfully instead of returning a filler word like "you".
+    _, kwargs = fake_client.audio.transcriptions.create.call_args
+    assert kwargs["language"] == "en"
+    assert kwargs["temperature"] == 0
+    assert kwargs["prompt"]
 
 
 def test_transcribe_wraps_provider_error_as_runtimeerror(monkeypatch):
@@ -141,6 +149,23 @@ def client():
 
 def _wav():
     return {"audio": ("q.wav", b"\x00\x01\x02\x03", "audio/wav")}
+
+
+# ── /voice/status (UI pre-flight: prime the mic before recording) ─────────────
+
+
+def test_voice_status_reports_enabled(client):
+    with patch("src.api.audio.audio_enabled", return_value=True):
+        r = client.get("/voice/status")
+    assert r.status_code == 200
+    assert r.json() == {"enabled": True}
+
+
+def test_voice_status_reports_disabled(client):
+    with patch("src.api.audio.audio_enabled", return_value=False):
+        r = client.get("/voice/status")
+    assert r.status_code == 200
+    assert r.json() == {"enabled": False}
 
 
 def test_voice_transcribe_endpoint(client):

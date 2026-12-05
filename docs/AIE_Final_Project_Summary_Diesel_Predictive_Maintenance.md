@@ -2,7 +2,7 @@
 
 **Student:** Ashraf Bou Hamdan
 **Program:** SE Factory — AI Engineering Track
-**Project:** SE Factory Project 8 — Unified AI + ML System
+**Project:** SE Factory Final Project — Unified AI + ML System
 **Status:** Phase 6 Complete — All Gates Passed
 **Date:** June 2026
 

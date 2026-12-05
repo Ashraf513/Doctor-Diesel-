@@ -91,11 +91,21 @@ def transcribe_audio(audio_bytes: bytes, filename: str = "audio.wav") -> str:
 
     settings = get_settings()
     client = openai_client(api_key=settings.openai_api_key)  # timeout + retries (C-4)
+
+    # Pinning language + a domain prompt + temperature=0 makes Whisper transcribe
+    # short/quiet clips faithfully instead of emitting a filler hallucination like
+    # "you" / "Thank you." when it thinks the audio is near-silent.
+    extra: dict = {"temperature": 0}
+    if getattr(settings, "whisper_language", ""):
+        extra["language"] = settings.whisper_language
+    if getattr(settings, "whisper_prompt", ""):
+        extra["prompt"] = settings.whisper_prompt
     try:
         # The SDK accepts a (filename, bytes) tuple as the file argument.
         transcript = client.audio.transcriptions.create(
             model=settings.whisper_model,
             file=(filename, audio_bytes),
+            **extra,
         )
     except Exception as exc:  # noqa: BLE001 — normalise every openai error
         raise RuntimeError(f"Speech-to-text failed: {exc}") from exc

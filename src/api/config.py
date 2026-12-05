@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     # OFF by default; needs OPENAI_API_KEY too (see src/api/audio.audio_enabled).
     audio_enabled: bool = False
     whisper_model: str = "whisper-1"
+    # ISO-639-1 code given to Whisper. Pinning the language (vs auto-detect) sharply
+    # cuts the "silence → 'you' / 'thank you'" hallucination on short or quiet clips.
+    # Set to "" to let Whisper auto-detect (needed for non-English demos).
+    whisper_language: str = "en"
+    # A short domain prompt biases the decoder toward the right vocabulary and makes
+    # it far less likely to emit filler text when the audio is brief or noisy.
+    whisper_prompt: str = "Diesel engine maintenance and troubleshooting question."
     tts_model: str = "gpt-4o-mini-tts"
     tts_voice: str = "alloy"
 
@@ -68,11 +75,14 @@ class Settings(BaseSettings):
     # Naturally inert until the figure store is built (python -m src.rag.figures);
     # set FIGURES_ENABLED=false to force-disable even when the store exists.
     figures_enabled: bool = True
-    # Max diagrams attached to a single answer. Default 1: the manual reuses the
-    # same schematic across sections (different graphic_id/caption), so showing
-    # more than one often surfaces near-identical revisions. Raise (e.g. 2) to
-    # allow multiple distinct diagrams per answer.
-    figures_max: int = 1
+    # Max diagrams attached to a single answer. Default 3: when an answer has
+    # several related illustrations we surface the 2–3 most relevant (caption
+    # similarity first, then same-section provenance). match_figures collapses
+    # near-identical revisions (the manual reuses one schematic across sections
+    # under slightly different graphic_ids/captions), so this is up to 3 *distinct*
+    # diagrams, and the strict similarity floor still shows fewer (or none) when
+    # only one diagram — or none — is genuinely related.
+    figures_max: int = 3
 
     # ── Web-search fallback for the unified /assistant endpoint ───────────────
     # OFF by default. When true (and ANTHROPIC_API_KEY is set), a question the

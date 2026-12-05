@@ -19,7 +19,7 @@ Sealed train/val/test splits, serialized preprocessing pipeline (raw + PCA paths
 
 ## Options to weigh (state your choice)
 - Baseline: RF (matches benchmark) — recommended as the honest baseline; XGBoost as the improved model. Report both.
-- DL: MLP (clean) vs 1D-CNN (stronger narrative, more work) vs skip + log as future work (ML-only still satisfies Project 8). Never let DL sink the timeline.
+- DL: MLP (clean) vs 1D-CNN (stronger narrative, more work) vs skip + log as future work (ML-only still satisfies the final project). Never let DL sink the timeline.
 
 ## Metrics rules
 - Report **macro-F1**, not accuracy — accuracy lies under this imbalance.
